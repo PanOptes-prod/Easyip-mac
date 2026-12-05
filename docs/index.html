@@ -7,7 +7,7 @@
 <meta name="description" content="Association Pan-Optes Productions : régie ultra mobile multi-caméra pour la captation ou la retransmission en direct de vos événements. 2 à 5 caméras, 1 à 2 réalisations simultanées. Var, Solliès-Pont.">
 <meta property="og:title" content="Pan-Optes Productions — Régie ultra mobile multi-caméra">
 <meta property="og:description" content="Captation et retransmission en direct de vos événements : 2 à 5 caméras, 1 à 2 réalisations simultanées.">
-<meta property="og:image" content="assets/flyer-recto.png">
+<meta property="og:image" content="https://pan-optes.fr/assets/panoptes-dark.png">
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#141518">
 <link rel="icon" href="assets/favicon.png">
@@ -37,7 +37,7 @@
   nav a:hover { opacity: 1; }
   nav a.cta { background: var(--orange); color: #1b1b1b; font-weight: 700; padding: 8px 16px; border-radius: 999px; opacity: 1; }
 
-  /* Héros : dégradé du flyer */
+  /* Héros : dégradé sombre */
   .hero { background: linear-gradient(180deg, #0d0d0e 0%, #26282b 70%, #3a3c3e 100%); overflow: hidden; }
   .hero .wrap { display: grid; grid-template-columns: 1.15fr .85fr; gap: 32px; align-items: center; padding-top: 56px; padding-bottom: 40px; }
   .hero h1 { margin: 0; }
@@ -93,12 +93,8 @@
   .about { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; }
   .about p { color: var(--muted); }
   .about p strong { color: var(--text); }
-  .flyer { display: flex; gap: 16px; justify-content: center; }
-  .flyer a { display: block; width: 44%; max-width: 210px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line);
-             box-shadow: 0 18px 40px rgba(0,0,0,.4); transition: transform .2s; }
-  .flyer a:nth-child(1) { transform: rotate(-3deg); } .flyer a:nth-child(2) { transform: rotate(3deg) translateY(18px); }
-  .flyer a:hover { transform: rotate(0) scale(1.03); }
-  .flyer img { display: block; width: 100%; }
+  .emblem { display: flex; justify-content: center; }
+  .emblem img { width: 100%; max-width: 380px; }
 
   /* Contact */
   .contact { background: linear-gradient(180deg, #0d0d0e 0%, #26282b 100%); }
@@ -153,7 +149,7 @@
       <h1><img src="assets/h-regie.png" alt="Régie ultra mobile multi-caméra" width="1000" height="790"></h1>
       <p class="pitch"><span class="g">Pour la captation</span> <span class="b">ou la retransmission</span> <span class="g">en direct</span> <span class="b">de vos événements.</span></p>
       <div class="actions">
-        <a class="btn primary" href="mailto:contact@panoptes-prod.fr?subject=Demande%20de%20devis%20%E2%80%94%20captation">Demander un devis</a>
+        <a class="btn primary" href="mailto:contact@pan-optes.fr?subject=Demande%20de%20devis%20%E2%80%94%20captation">Demander un devis</a>
         <a class="btn ghost" href="#prestations">Nos prestations</a>
       </div>
     </div>
@@ -246,11 +242,9 @@
       <h2>L'association</h2>
       <p><strong>Pan-Optes Productions</strong> est une association basée à Solliès-Pont, dans le Var. Passionnés de vidéo et de spectacle vivant, ses membres mettent leur savoir-faire et leur régie mobile au service des événements locaux.</p>
       <p>Pan-Optes, comme Argos Panoptès, le géant aux cent yeux de la mythologie grecque : rien ne lui échappait. C'est un peu notre promesse pour vos événements.</p>
-      <p><a href="flyer-pan-optes.pdf">Télécharger notre flyer (PDF)</a></p>
     </div>
-    <div class="flyer">
-      <a href="flyer-pan-optes.pdf" aria-label="Flyer, recto"><img src="assets/flyer-recto.png" alt="Flyer Pan-Optes, recto : régie ultra mobile multi-caméra" width="308" height="900" loading="lazy"></a>
-      <a href="flyer-pan-optes.pdf" aria-label="Flyer, verso"><img src="assets/flyer-verso.png" alt="Flyer Pan-Optes, verso : 2 à 5 caméras, contacts" width="308" height="900" loading="lazy"></a>
+    <div class="emblem">
+      <img src="assets/panoptes-dark.png" alt="Logo Pan-Optes : un paon aux plumes colorées" width="600" height="489" loading="lazy">
     </div>
   </div>
 </section>
@@ -262,7 +256,7 @@
     <div class="contact-grid">
       <div class="contact-item">
         <h3>E-mail</h3>
-        <a href="mailto:contact@panoptes-prod.fr">contact@panoptes-prod.fr</a>
+        <a href="mailto:contact@pan-optes.fr">contact@pan-optes.fr</a>
       </div>
       <div class="contact-item">
         <h3>Téléphone</h3>

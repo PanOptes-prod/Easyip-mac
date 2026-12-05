@@ -1,11 +1,11 @@
-# Mettre le site sur `panoptes-prod.fr` (GitHub Pages + DNS OVH)
+# Mettre le site sur `pan-optes.fr` (GitHub Pages + DNS OVH)
 
 Le site est le dossier `docs/` de ce dépôt :
 
 | Adresse | Page |
 |---|---|
-| `https://panoptes-prod.fr/` | Site de l'association (`docs/index.html`) |
-| `https://panoptes-prod.fr/easyip/` | Page de l'app EasyIP Mac (`docs/easyip/index.html`) |
+| `https://pan-optes.fr/` | Site de l'association (`docs/index.html`) |
+| `https://pan-optes.fr/easyip/` | Page de l'app EasyIP Mac (`docs/easyip/index.html`) |
 
 Le fichier `docs/CNAME` contient le domaine. Si vous choisissez un autre domaine, modifiez ce fichier.
 
@@ -18,7 +18,7 @@ Comptez 15 minutes de manipulations, puis jusqu'à 24 h de propagation DNS (souv
 1. Poussez la branche `main` sur GitHub.
 2. Sur GitHub, dépôt **PanOptes-prod/Easyip-mac** › **Settings** › **Pages**.
 3. **Source** : « Deploy from a branch ». **Branch** : `main`, dossier `/docs`. **Save**.
-4. Champ **Custom domain** : `panoptes-prod.fr` (normalement prérempli grâce à `docs/CNAME`). **Save**.
+4. Champ **Custom domain** : `pan-optes.fr` (normalement prérempli grâce à `docs/CNAME`). **Save**.
    GitHub affiche un avertissement tant que le DNS n'est pas configuré : c'est normal.
 
 > Le dépôt doit être **public** (GitHub Pages gratuit), ce qui est déjà le cas pour la page EasyIP.
@@ -28,22 +28,33 @@ Comptez 15 minutes de manipulations, puis jusqu'à 24 h de propagation DNS (souv
 Cela empêche quelqu'un d'autre d'utiliser votre domaine sur GitHub Pages.
 
 1. GitHub › photo de profil › **Your organizations** › **PanOptes-prod** › **Settings** › **Pages** (menu de gauche) › **Add a domain**.
-2. Saisissez `panoptes-prod.fr`. GitHub affiche un enregistrement **TXT** du type :
+2. Saisissez `pan-optes.fr`. GitHub affiche un enregistrement **TXT** du type :
    - nom : `_github-pages-challenge-PanOptes-prod`
    - valeur : une suite de caractères
 3. Ajoutez-le chez OVH (étape 3, ligne TXT), puis revenez cliquer **Verify**.
 
 ## Étape 3 — Zone DNS chez OVH
 
-Espace client OVH › **Web Cloud** › **Noms de domaine** › `panoptes-prod.fr` › onglet **Zone DNS**.
+Espace client OVH › **Web Cloud** › **Noms de domaine** › `pan-optes.fr` › onglet **Zone DNS**.
 
 ### 3.1 Supprimer ce qui pointe vers OVH pour le site
 
-Repérez les lignes dont le **sous-domaine est vide** (le domaine nu) ou `www` et dont le type est **A**, **AAAA** ou **CNAME** : elles pointent vers l'hébergement ou la page de parking OVH. Supprimez-les (icône « … » › Supprimer l'entrée).
+Zone actuelle (relevée le 5 décembre 2026) : le domaine et `www` affichent la page d'accueil par défaut d'OVH (`213.186.33.5`, marqueur `3|welcome`). Aucun site n'y est hébergé, rien ne sera perdu.
 
-⚠️ **Ne touchez pas** aux lignes **MX**, **SPF/TXT** (`v=spf1…`), **DKIM**, `autodiscover`, `mail`, etc. : elles font fonctionner l'adresse **contact@panoptes-prod.fr**.
+| Type | Sous-domaine | Cible | Action |
+|---|---|---|---|
+| NS | *(vide)* | `dns16.ovh.net.` / `ns16.ovh.net.` | ✅ **Garder** (serveurs DNS) |
+| MX | *(vide)* | `mx1` / `mx2` / `mx3.mail.ovh.net.` | ✅ **Garder** (réception des e-mails) |
+| TXT | *(vide)* | `"v=spf1 include:mx.ovh.com -all"` | ✅ **Garder** (envoi des e-mails) |
+| A | *(vide)* | `213.186.33.5` | ❌ Supprimer (page OVH, remplacée par GitHub) |
+| TXT | *(vide)* | `"1\|www.pan-optes.fr"` | ❌ Supprimer (marqueur de l'hébergement OVH) |
+| A | `www` | `213.186.33.5` | ❌ Supprimer (remplacée par le CNAME GitHub) |
+| TXT | `www` | `"3\|welcome"` | ❌ Supprimer (**obligatoire** : un CNAME ne peut pas coexister avec une autre ligne sur `www`) |
+| CNAME | `ftp` | `pan-optes.fr.` | ❌ Supprimer (FTP de l'hébergement OVH, sans objet avec GitHub Pages) |
 
-Vérifiez aussi l'onglet **Redirection** : supprimez toute redirection existante vers `panoptes-prod.fr` ou `www`.
+Pour supprimer : icône « … » au bout de la ligne › **Supprimer l'entrée**.
+
+Vérifiez aussi l'onglet **Redirection** : supprimez toute redirection existante vers le domaine ou `www`.
 
 ### 3.2 Ajouter les entrées GitHub Pages
 
@@ -64,16 +75,41 @@ Bouton **Ajouter une entrée**. Dans OVH, le champ « Sous-domaine » se remplit
 
 Les AAAA (IPv6) sont facultatives mais recommandées.
 
-Avec la ligne `www`, GitHub redirige automatiquement `www.panoptes-prod.fr` vers `panoptes-prod.fr`.
+Avec la ligne `www`, GitHub redirige automatiquement `www.pan-optes.fr` vers `pan-optes.fr`.
+
+### 3.3 Variante : tout faire en mode textuel
+
+Onglet **Zone DNS** › **Modifier en mode textuel**, puis remplacez tout **sauf la ligne SOA** (laissez celle qu'OVH affiche) par :
+
+```
+        IN NS     dns16.ovh.net.
+        IN NS     ns16.ovh.net.
+        IN MX     1 mx1.mail.ovh.net.
+        IN MX     5 mx2.mail.ovh.net.
+        IN MX     100 mx3.mail.ovh.net.
+        IN TXT    "v=spf1 include:mx.ovh.com -all"
+        IN A      185.199.108.153
+        IN A      185.199.109.153
+        IN A      185.199.110.153
+        IN A      185.199.111.153
+        IN AAAA   2606:50c0:8000::153
+        IN AAAA   2606:50c0:8001::153
+        IN AAAA   2606:50c0:8002::153
+        IN AAAA   2606:50c0:8003::153
+www     IN CNAME  panoptes-prod.github.io.
+_github-pages-challenge-PanOptes-prod    IN TXT    "VALEUR-DONNÉE-PAR-GITHUB"
+```
+
+Remplacez `VALEUR-DONNÉE-PAR-GITHUB` par la valeur de l'étape 2 (ou supprimez cette ligne et ajoutez-la plus tard).
 
 ## Étape 4 — Vérifier et activer le HTTPS
 
 1. Dans un Terminal, vérifiez que le DNS répond (cela peut prendre un peu de temps) :
    ```bash
-   dig +short panoptes-prod.fr
+   dig +short pan-optes.fr
    ```
    ```bash
-   dig +short www.panoptes-prod.fr
+   dig +short www.pan-optes.fr
    ```
    Attendu : les quatre adresses `185.199.10x.153`, et `panoptes-prod.github.io.` pour `www`.
 2. GitHub › dépôt › **Settings** › **Pages** : le message doit devenir « DNS check successful ».

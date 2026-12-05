@@ -42,7 +42,7 @@ SIGN_ID="Developer ID Application: … (TEAMID)" NOTARY_PROFILE=panoptes bash bu
 
 ## Site web
 
-Le site est dans `docs/` (HTML statique, publié par GitHub Pages sur `https://panoptes-prod.fr`) :
+Le site est dans `docs/` (HTML statique, publié par GitHub Pages sur `https://pan-optes.fr`) :
 
 - `docs/index.html` : site de l'association (prestations, déroulement, outils, contact) ;
 - `docs/easyip/` : page de l'app EasyIP Mac (FR/EN, clair/sombre) ;
