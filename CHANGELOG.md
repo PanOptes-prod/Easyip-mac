@@ -1,5 +1,11 @@
 # Historique des versions
 
+## 1.2.0 — décembre 2026
+- Retour du choix d'interface dans la barre d'outils : « automatique » (toutes les interfaces) ou une seule interface, LAN ou Wi-Fi. Le choix est mémorisé.
+- Avec une interface choisie, la recherche et les changements d'IP passent uniquement par elle ; les autres sont grisées dans la barre d'état.
+- Quand deux interfaces partagent le même réseau, l'avertissement renvoie vers ce menu.
+- Avertissement si l'interface choisie n'est plus active (câble débranché, Wi-Fi coupé).
+
 ## 1.1.1 — décembre 2026
 - Correction d'un plantage au démarrage ou pendant la recherche, selon la configuration réseau (Wi-Fi + Ethernet).
 - Chaque caméra est comparée au réseau de l'interface qui la relie au Mac : on peut garder le Wi-Fi pour internet et l'Ethernet pour les caméras. Le choix d'interface dans la barre d'outils disparaît.

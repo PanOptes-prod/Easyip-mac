@@ -19,14 +19,20 @@ struct ContentView: View {
             ForEach(Array(m.overlappingInterfaces.enumerated()), id: \.offset) { _, pair in
                 let (a, b) = pair
                 Callout(systemImage: "arrow.triangle.branch", color: Brand.warning,
-                        text: tr("\(a.displayName) (\(a.name)) et \(b.displayName) (\(b.name)) utilisent le même réseau \(a.prefix <= b.prefix ? a.cidrText : b.cidrText) : le Mac ne sait pas par lequel joindre les caméras (interface web, ping). Donnez au réseau des caméras une plage distincte, par exemple 192.168.10.x.",
-                                 "\(a.displayName) (\(a.name)) and \(b.displayName) (\(b.name)) use the same network \(a.prefix <= b.prefix ? a.cidrText : b.cidrText): the Mac cannot tell which one reaches the cameras (web interface, ping). Give the camera network its own range, e.g. 192.168.10.x."))
+                        text: tr("\(a.displayName) (\(a.name)) et \(b.displayName) (\(b.name)) utilisent le même réseau \(a.prefix <= b.prefix ? a.cidrText : b.cidrText) : choisissez dans le menu « Interface » de la barre d'outils celle par laquelle l'app doit agir.",
+                                 "\(a.displayName) (\(a.name)) and \(b.displayName) (\(b.name)) use the same network \(a.prefix <= b.prefix ? a.cidrText : b.cidrText): choose in the toolbar's “Interface” menu which one the app should use."))
                     .padding([.horizontal, .top], 12)
             }
             ForEach(m.brokenInterfaces) { i in
                 Callout(systemImage: "exclamationmark.octagon.fill", color: Brand.error,
                         text: tr("\(i.displayName) (\(i.name)) a le masque \(uintToIP(i.mask)) : macOS ne peut pas y envoyer de broadcast, donc ni recherche ni changement d'IP par cette interface. Dans Réglages Système › Réseau › \(i.displayName) › Détails › TCP/IP, réglez le masque sur 255.255.255.0 (par exemple).",
                                  "\(i.displayName) (\(i.name)) has subnet mask \(uintToIP(i.mask)): macOS cannot broadcast on it, so no search or IP change through this interface. In System Settings › Network › \(i.displayName) › Details › TCP/IP, set the mask to 255.255.255.0 (for example)."))
+                    .padding([.horizontal, .top], 12)
+            }
+            if m.chosenMissing {
+                Callout(systemImage: "cable.connector.slash", color: Brand.error,
+                        text: tr("L'interface choisie (\(m.chosenIface)) n'est pas active : câble débranché, adaptateur retiré ou Wi-Fi coupé. Rebranchez-la, ou choisissez une autre interface dans la barre d'outils.",
+                                 "The chosen interface (\(m.chosenIface)) is not active: cable unplugged, adapter removed or Wi-Fi off. Reconnect it, or choose another interface in the toolbar."))
                     .padding([.horizontal, .top], 12)
             }
             if m.interfaces.isEmpty {
@@ -48,6 +54,7 @@ struct ContentView: View {
         }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
+                InterfacePicker()
                 Button { m.scan() } label: { Label(tr("Rechercher", "Scan"), systemImage: "arrow.clockwise") }
                     .help(tr("Relancer la recherche (⌘R)", "Search again (⌘R)"))
                 Button { askAuto = true } label: {
@@ -261,6 +268,29 @@ struct LogPanel: View {
     }
 }
 
+/// Choix de l'interface sur laquelle l'app agit : automatique (toutes) ou une seule (LAN, Wi-Fi…).
+struct InterfacePicker: View {
+    @EnvironmentObject var m: Model
+
+    var body: some View {
+        Picker(selection: $m.chosenIface) {
+            Text(tr("Interface : automatique", "Interface: automatic")).tag("")
+            Divider()
+            ForEach(m.interfaces) { i in
+                Text("\(i.isWiFi ? "Wi-Fi" : "LAN") · \(i.name) · \(i.ipText)").tag(i.name)
+            }
+            if m.chosenMissing {
+                Text(tr("\(m.chosenIface) (inactive)", "\(m.chosenIface) (inactive)")).tag(m.chosenIface)
+            }
+        } label: { Text(tr("Interface", "Interface")) }
+        .pickerStyle(.menu)
+        .labelsHidden()
+        .frame(width: 250)
+        .disabled(m.busy)
+        .help(tr("Interface du Mac utilisée pour rechercher et modifier les caméras.", "Mac interface used to find and change the cameras."))
+    }
+}
+
 struct StatusBar: View {
     @EnvironmentObject var m: Model
 
@@ -272,11 +302,14 @@ struct StatusBar: View {
             } else {
                 Text(tr("Interfaces :", "Interfaces:")).foregroundColor(.secondary)
                 ForEach(m.interfaces) { i in
+                    let active = m.activeInterfaces.contains(i)
                     HStack(spacing: 3) {
                         Image(systemName: i.isWiFi ? "wifi" : "cable.connector")
                             .foregroundColor(m.brokenInterfaces.contains(i) ? Brand.error : .secondary)
                         Text("\(i.displayName) (\(i.name)) \(i.ipText)/\(i.prefix)")
+                            .fontWeight(active && !m.chosenIface.isEmpty ? .semibold : .regular)
                     }
+                    .opacity(active ? 1 : 0.45)
                     .help(m.brokenInterfaces.contains(i) ? tr("Envoi impossible sur cette interface", "Cannot send on this interface") : "")
                 }
             }

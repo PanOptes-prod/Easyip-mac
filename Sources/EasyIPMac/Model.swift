@@ -47,6 +47,25 @@ final class Model: ObservableObject {
         }
     }
 
+    /// Interface choisie dans la barre d'outils ("" = automatique : toutes les interfaces).
+    /// Mémorisée d'un lancement à l'autre (sauf pendant les tests).
+    @Published var chosenIface: String = Model.persist ? (UserDefaults.standard.string(forKey: "activeIface") ?? "") : "" {
+        didSet {
+            guard chosenIface != oldValue else { return }
+            if Model.persist { UserDefaults.standard.set(chosenIface, forKey: "activeIface") }
+            lock.lock(); filterIface = chosenIface; store.removeAll(); lock.unlock()
+            cameras = []
+            selected = nil
+            info(chosenIface.isEmpty
+                 ? tr("Interface : automatique (toutes les interfaces).", "Interface: automatic (all interfaces).")
+                 : tr("Interface : \(ifaceLabel(chosenIface)) uniquement.", "Interface: \(ifaceLabel(chosenIface)) only."))
+            scan()
+        }
+    }
+    private static let persist = !CommandLine.arguments.contains("--integration-test") && !CommandLine.arguments.contains("--demo")
+    /// Copie de chosenIface lisible depuis les threads réseau (protégée par `lock`).
+    private var filterIface = ""
+
     private var sockets: [String: IfaceSocket] = [:]
     private var store: [String: Camera] = [:]
     private var acks: Set<String> = []
@@ -62,9 +81,12 @@ final class Model: ObservableObject {
     func start() {
         if demo { startDemo(); return }
         guard timer == nil else { return }
+        lock.lock(); filterIface = chosenIface; lock.unlock()
         refreshInterfaces()
         scan()
-        info(tr("Recherche des caméras Panasonic sur toutes les interfaces Ethernet…", "Searching for Panasonic cameras on all Ethernet interfaces…"))
+        info(chosenIface.isEmpty
+             ? tr("Recherche des caméras Panasonic sur toutes les interfaces…", "Searching for Panasonic cameras on all interfaces…")
+             : tr("Recherche des caméras Panasonic sur \(chosenIface) uniquement…", "Searching for Panasonic cameras on \(chosenIface) only…"))
         timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.tick() }
         clock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.now = Date() }
     }
@@ -72,7 +94,9 @@ final class Model: ObservableObject {
     private func startDemo() {
         let iface = NetIface(name: "en7", displayName: "Ethernet USB", isWiFi: false, index: 0,
                              mac: [0, 0, 0, 0, 0, 0], ip: ipToUInt("192.168.0.240")!, mask: ipToUInt("255.255.255.0")!)
-        interfaces = [iface]
+        let demoWifi = NetIface(name: "en0", displayName: "Wi-Fi", isWiFi: true, index: 0,
+                                mac: [0, 0, 0, 0, 0, 0], ip: ipToUInt("192.168.1.25")!, mask: ipToUInt("255.255.255.0")!)
+        interfaces = [iface, demoWifi]
         let now = Date()
         func cam(_ mac: String, _ ip: String, _ gw: String, _ model: String, _ title: String, _ age: Double) -> Camera {
             Camera(mac: mac, ip: ip, mask: "255.255.255.0", gw: gw, model: model, title: title,
@@ -154,7 +178,8 @@ final class Model: ObservableObject {
     func scan() {
         if demo { return }
         lock.lock()
-        let socks = Array(sockets.values)
+        let f = filterIface
+        let socks = sockets.values.filter { f.isEmpty || $0.iface.name == f }
         lock.unlock()
         var failures: [String: String] = [:]
         for s in socks {
@@ -173,6 +198,8 @@ final class Model: ObservableObject {
 
     private func handle(_ bytes: [UInt8], _ iface: NetIface) {
         guard let p = Proto.parse(bytes) else { return }
+        lock.lock(); let f = filterIface; lock.unlock()
+        if !f.isEmpty && iface.name != f { return }   // interface non choisie : ignorée
         if p.type == Proto.typeSetAck {
             lock.lock(); acks.insert(macString(p.dst)); lock.unlock()
             return
@@ -210,10 +237,19 @@ final class Model: ObservableObject {
     func isCompatible(_ c: Camera) -> Bool { iface(of: c)?.contains(c.ip) ?? false }
     var outsideCount: Int { cameras.filter { !isCompatible($0) }.count }
 
-    /// Interfaces sans broadcast possible (masque /31 ou /32, ou envoi refusé par macOS).
-    var brokenInterfaces: [NetIface] { interfaces.filter { $0.prefix >= 31 || sendFailures[$0.name] != nil } }
+    /// Interfaces sur lesquelles l'app agit : celle choisie, ou toutes en automatique.
+    var activeInterfaces: [NetIface] { chosenIface.isEmpty ? interfaces : interfaces.filter { $0.name == chosenIface } }
+    /// L'interface choisie n'est plus active (câble débranché, adaptateur retiré, Wi-Fi coupé).
+    var chosenMissing: Bool { !chosenIface.isEmpty && !interfaces.contains { $0.name == chosenIface } }
+    func ifaceLabel(_ name: String) -> String {
+        interfaces.first { $0.name == name }.map { "\($0.displayName) (\($0.name))" } ?? name
+    }
+
+    /// Interfaces actives sans broadcast possible (masque /31 ou /32, ou envoi refusé par macOS).
+    var brokenInterfaces: [NetIface] { activeInterfaces.filter { $0.prefix >= 31 || sendFailures[$0.name] != nil } }
     /// Interfaces utilisables qui partagent un même réseau (ex. Wi-Fi et Ethernet tous deux en 192.168.0.x).
     var overlappingInterfaces: [(NetIface, NetIface)] {
+        guard chosenIface.isEmpty else { return [] }   // interface choisie : plus d'ambiguïté pour l'app
         let ok = interfaces.filter { $0.prefix < 31 && !$0.isLinkLocal }
         var out: [(NetIface, NetIface)] = []
         for (i, a) in ok.enumerated() { for b in ok[(i + 1)...] {
@@ -223,7 +259,7 @@ final class Model: ObservableObject {
         return out
     }
     /// Aucune interface filaire, même mal réglée : seulement du Wi-Fi.
-    var onlyWiFi: Bool { !interfaces.isEmpty && interfaces.allSatisfy(\.isWiFi) }
+    var onlyWiFi: Bool { chosenIface.isEmpty && !interfaces.isEmpty && interfaces.allSatisfy(\.isWiFi) }
 
     /// Problèmes de la configuration saisie dans le formulaire.
     var formIssues: [AddressIssue] {
