@@ -90,6 +90,10 @@ h2 { font-size: 34px; line-height: 1.15; margin: 0 0 10px; letter-spacing: -.015
 .contact-item a:hover { color: var(--yellow); }
 .contact-item ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .contact-item address { font-style: normal; font-size: 17px; }
+.contact-item .social { gap: 10px; }
+.contact-item .social a { display: inline-flex; align-items: center; gap: 10px; font-size: 17px; overflow-wrap: anywhere; }
+.contact-item .social svg { flex: none; color: var(--yellow); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 footer { border-top: 1px solid var(--line); padding: 32px 0 44px; color: var(--muted); font-size: 14px; }
 footer .row { display: flex; gap: 20px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
@@ -145,10 +149,11 @@ nav a[aria-current="page"] { opacity: 1; color: var(--yellow); }
 .filters button[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
 .refs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
 .ref { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px; display: flex; flex-direction: column; gap: 8px; }
-.ref .type { align-self: flex-start; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--c);
+.ref .types { display: flex; flex-wrap: wrap; gap: 6px; }
+.ref .type { --c: var(--blue); font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--c);
              background: color-mix(in srgb, var(--c) 16%, transparent); border-radius: 999px; padding: 3px 10px; }
-.ref[data-type="artiste"] { --c: var(--orange); } .ref[data-type="ecole"] { --c: var(--blue); }
-.ref[data-type="association"] { --c: var(--green); } .ref[data-type="collectivite"] { --c: var(--yellow); } .ref[data-type="entreprise"] { --c: var(--red); }
+.type.artiste { --c: var(--orange); } .type.ecole { --c: var(--blue); }
+.type.association { --c: var(--green); } .type.collectivite { --c: var(--yellow); } .type.entreprise { --c: var(--red); }
 .ref h3 { margin: 4px 0 0; font-size: 20px; }
 .ref p { margin: 0; color: var(--muted); font-size: 15.5px; flex: 1; }
 .ref .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }

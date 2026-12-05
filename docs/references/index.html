@@ -8,7 +8,8 @@
 <meta property="og:title" content="Ils nous font confiance — Pan-Optes Productions">
 <meta property="og:image" content="https://pan-optes.fr/assets/regie-studio.webp">
 <meta name="theme-color" content="#141518">
-<link rel="icon" href="../assets/favicon.png">
+<link rel="icon" type="image/png" href="../assets/favicon-panoptes.png">
+<link rel="apple-touch-icon" href="../assets/apple-touch-icon.png">
 <link rel="stylesheet" href="../assets/site.css">
 </head>
 <body>
@@ -47,11 +48,12 @@
     <div class="refs">
 <!--
   Pour ajouter une référence : copier ce bloc, le coller dans la liste et le remplir.
-  data-type : artiste, ecole, association, collectivite ou entreprise (définit la couleur et le filtre).
+  data-type : un ou plusieurs types séparés par une espace (artiste, ecole, association, collectivite, entreprise) : ils servent au filtre.
+  Mettre une étiquette <span class="type …"> par type : la classe donne la couleur, le texte est libre.
   Liens : supprimer ceux qui ne servent pas. Le lien vidéo (class="video") est mis en avant.
 
       <article class="ref" data-type="artiste">
-        <span class="type">Artiste</span>
+        <div class="types"><span class="type artiste">Artiste</span></div>
         <h3>Nom</h3>
         <p>Événement, lieu, date : ce que nous avons fait.</p>
         <div class="links">
@@ -64,7 +66,7 @@
       </article>
 -->
       <article class="ref" data-type="artiste">
-        <span class="type">Artiste</span>
+        <div class="types"><span class="type artiste">Artiste</span></div>
         <h3>Jean-Pierre Savelli</h3>
         <p>Minuit 10 Productions : captation de ses spectacles, en salle comme en plein air.</p>
         <div class="links">
@@ -72,8 +74,8 @@
           <a href="https://www.facebook.com/jeanpierresavelli" rel="noopener">Facebook</a>
         </div>
       </article>
-      <article class="ref" data-type="association">
-        <span class="type">Association</span>
+      <article class="ref" data-type="association ecole">
+        <div class="types"><span class="type association">Association</span><span class="type ecole">Écoles de danse</span></div>
         <h3>Le jour se lève</h3>
         <p>Captation de ses spectacles de fin d'année : cours de danse et de chant.</p>
         <div class="links">
@@ -81,13 +83,23 @@
           <a href="https://www.facebook.com/savellilejourseleve" rel="noopener">Facebook</a>
         </div>
       </article>
-      <article class="ref" data-type="ecole">
-        <span class="type">École</span>
-        <h3>École de cirque Pitreries</h3>
-        <p>Solliès-Pont : spectacles de fin d'année sous chapiteau, spectacle de Noël à Pierrefeu.</p>
+      <article class="ref" data-type="ecole association">
+        <div class="types"><span class="type ecole">École</span><span class="type association">Association</span></div>
+        <h3>École de cirque Pitreries de Solliès-Pont</h3>
+        <p>Spectacles de fin d'année sous chapiteau, et spectacle de Noël à Pierrefeu dans le cadre associatif.</p>
         <div class="links">
           <a class="video" href="https://www.youtube.com/watch?v=wVKJy8N5QRA&amp;t=18s" rel="noopener">▶ Voir la vidéo</a>
           <a href="https://www.facebook.com/pitreries.var" rel="noopener">Facebook</a>
+        </div>
+      </article>
+      <article class="ref" data-type="ecole">
+        <div class="types"><span class="type ecole">École de danse</span></div>
+        <h3>Studio S</h3>
+        <p>La Seyne-sur-Mer : captation de son spectacle de fin d'année au Casino Joa.</p>
+        <div class="links">
+          <a href="https://www.studio-sev.fr" rel="noopener">Site web</a>
+          <a href="https://www.instagram.com/sev_studio_s/" rel="noopener">Instagram</a>
+          <a href="https://www.facebook.com/p/Severine-studio-s-100063646597129/" rel="noopener">Facebook</a>
         </div>
       </article>
     </div>
@@ -121,13 +133,14 @@
   const refs = [...document.querySelectorAll(".ref")];
   const buttons = [...document.querySelectorAll(".filters button")];
   // Filtres inutiles tant qu'il n'y a pas au moins deux types de références.
-  if (new Set(refs.map(r => r.dataset.type)).size < 2) document.querySelector(".filters").hidden = true;
+  const types = r => r.dataset.type.split(/\s+/);
+  if (new Set(refs.flatMap(types)).size < 2) document.querySelector(".filters").hidden = true;
   buttons.forEach(b => {
     const f = b.dataset.filter;
-    if (f !== "tous" && !refs.some(r => r.dataset.type === f)) b.hidden = true;
+    if (f !== "tous" && !refs.some(r => types(r).includes(f))) b.hidden = true;
     b.addEventListener("click", () => {
       buttons.forEach(x => x.setAttribute("aria-pressed", x === b));
-      refs.forEach(r => r.hidden = f !== "tous" && r.dataset.type !== f);
+      refs.forEach(r => r.hidden = f !== "tous" && !types(r).includes(f));
     });
   });
 </script>
