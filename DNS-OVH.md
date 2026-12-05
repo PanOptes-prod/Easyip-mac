@@ -27,7 +27,9 @@ Comptez 15 minutes de manipulations, puis jusqu'à 24 h de propagation DNS (souv
 
 Cela empêche quelqu'un d'autre d'utiliser votre domaine sur GitHub Pages.
 
-1. GitHub › photo de profil › **Your organizations** › **PanOptes-prod** › **Settings** › **Pages** (menu de gauche) › **Add a domain**.
+Le dépôt appartient au **compte personnel** `PanOptes-prod` (pas à l'organisation `Pan-Optes`) : c'est ce compte qui doit vérifier le domaine. Un domaine vérifié par l'organisation `Pan-Optes` ne pourrait plus servir aux dépôts du compte `PanOptes-prod`.
+
+1. Connecté en tant que `PanOptes-prod` : photo de profil › **Settings** (vos réglages personnels) › **Pages** (menu de gauche) › **Add a domain**, ou directement <https://github.com/settings/pages>.
 2. Saisissez `pan-optes.fr`. GitHub affiche un enregistrement **TXT** du type :
    - nom : `_github-pages-challenge-PanOptes-prod`
    - valeur : une suite de caractères
