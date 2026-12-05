@@ -11,121 +11,7 @@
 <meta property="og:type" content="website">
 <meta name="theme-color" content="#141518">
 <link rel="icon" href="assets/favicon.png">
-<style>
-  :root {
-    --blue: #6C97CD; --red: #E03A3F; --orange: #EE8B4B; --yellow: #F8CB55; --green: #8AC459;
-    --gradient: linear-gradient(90deg, var(--blue), var(--red), var(--orange), var(--yellow), var(--green));
-    --bg: #141518; --bg-soft: #1c1e23; --card: #202329; --line: #2e323a; --text: #f2f2f4; --muted: #a6abb3;
-  }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body { margin: 0; font: 17px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-         background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
-  a { color: var(--yellow); }
-  img { max-width: 100%; height: auto; }
-  .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
-  .stripe { height: 4px; background: var(--gradient); }
-  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-
-  /* En-tête */
-  header.top { position: sticky; top: 0; z-index: 10; background: rgba(20,21,24,.86); backdrop-filter: blur(12px);
-               -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
-  header.top .wrap { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-top: 10px; padding-bottom: 10px; }
-  header.top .logo img { height: 52px; width: auto; display: block; }
-  nav { display: flex; gap: 22px; align-items: center; flex-wrap: wrap; }
-  nav a { color: var(--text); text-decoration: none; font-size: 15px; opacity: .85; }
-  nav a:hover { opacity: 1; }
-  nav a.cta { background: var(--orange); color: #1b1b1b; font-weight: 700; padding: 8px 16px; border-radius: 999px; opacity: 1; }
-
-  /* Héros : dégradé sombre */
-  .hero { background: linear-gradient(180deg, #0d0d0e 0%, #26282b 70%, #3a3c3e 100%); overflow: hidden; }
-  .hero .wrap { display: grid; grid-template-columns: 1.15fr .85fr; gap: 32px; align-items: center; padding-top: 56px; padding-bottom: 40px; }
-  .hero h1 { margin: 0; }
-  .hero h1 img { width: 100%; max-width: 560px; display: block; transform: translateX(-12px); }
-  .hero .pitch { font-size: 24px; line-height: 1.4; margin: 18px 0 28px; max-width: 560px; }
-  .hero .pitch .g { color: var(--green); } .hero .pitch .b { color: var(--blue); }
-  .hero .cams { justify-self: end; width: 100%; max-width: 420px; filter: drop-shadow(0 30px 40px rgba(0,0,0,.45)); }
-  .actions { display: flex; flex-wrap: wrap; gap: 12px; }
-  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 13px 22px; border-radius: 12px; text-decoration: none; font-weight: 700; font-size: 16.5px; }
-  .btn.primary { background: var(--orange); color: #1b1b1b; box-shadow: 0 8px 22px rgba(238,139,75,.3); }
-  .btn.primary:hover { filter: brightness(1.07); }
-  .btn.ghost { color: var(--text); border: 1px solid #4a4e56; }
-  .btn.ghost:hover { border-color: var(--text); }
-
-  /* Chiffres clés */
-  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; margin-top: -8px; padding-bottom: 8px; }
-  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px; position: relative; overflow: hidden; }
-  .stat::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--c); }
-  .stat b { display: block; font-size: 34px; line-height: 1.1; letter-spacing: -.02em; color: var(--c); }
-  .stat span { color: var(--muted); }
-
-  section { padding: 72px 0; }
-  section + section { border-top: 1px solid var(--line); }
-  h2 { font-size: 34px; line-height: 1.15; margin: 0 0 10px; letter-spacing: -.015em; }
-  .lead { color: var(--muted); margin: 0 0 36px; max-width: 760px; font-size: 18px; }
-
-  .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
-  .card .ico { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; margin-bottom: 14px;
-               background: color-mix(in srgb, var(--c) 18%, transparent); color: var(--c); }
-  .card h3 { margin: 0 0 6px; font-size: 19px; }
-  .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
-
-  .steps { counter-reset: s; display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; list-style: none; padding: 0; margin: 0; }
-  .steps li { counter-increment: s; border-top: 3px solid var(--c); padding-top: 16px; }
-  .steps li::before { content: "0" counter(s); display: block; font-weight: 800; font-size: 14px; letter-spacing: .1em; color: var(--c); margin-bottom: 6px; }
-  .steps li:nth-child(1) { --c: var(--blue); } .steps li:nth-child(2) { --c: var(--red); }
-  .steps li:nth-child(3) { --c: var(--orange); } .steps li:nth-child(4) { --c: var(--green); }
-  .steps strong { display: block; font-size: 18px; margin-bottom: 4px; }
-  .steps span { color: var(--muted); font-size: 15.5px; }
-
-  /* Outil EasyIP */
-  .tool { display: grid; grid-template-columns: 140px 1fr auto; gap: 28px; align-items: center; background: var(--card);
-          border: 1px solid var(--line); border-radius: 20px; padding: 28px; position: relative; overflow: hidden; }
-  .tool::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--gradient); }
-  .tool img { width: 140px; height: 140px; filter: drop-shadow(0 10px 20px rgba(0,0,0,.35)); }
-  .tool h3 { margin: 0 0 6px; font-size: 26px; }
-  .tool p { margin: 0 0 6px; color: var(--muted); }
-  .tool .tag { display: inline-block; font-size: 13px; color: var(--text); border: 1px solid #4a4e56; border-radius: 999px; padding: 2px 10px; margin: 6px 6px 0 0; }
-  .tool .actions { flex-direction: column; }
-
-  /* Association */
-  .about { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; align-items: center; }
-  .about p { color: var(--muted); }
-  .about p strong { color: var(--text); }
-  .emblem { display: flex; justify-content: center; }
-  .emblem img { width: 100%; max-width: 380px; }
-
-  /* Contact */
-  .contact { background: linear-gradient(180deg, #0d0d0e 0%, #26282b 100%); }
-  .contact h2 img { width: 100%; max-width: 440px; display: block; margin: 0 0 8px -10px; }
-  .contact-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-  .contact-item { background: rgba(255,255,255,.04); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px; }
-  .contact-item h3 { margin: 0 0 10px; font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
-  .contact-item a { color: var(--text); text-decoration: none; font-size: 18px; }
-  .contact-item a:hover { color: var(--yellow); }
-  .contact-item ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-  .contact-item address { font-style: normal; font-size: 17px; }
-
-  footer { border-top: 1px solid var(--line); padding: 32px 0 44px; color: var(--muted); font-size: 14px; }
-  footer .row { display: flex; gap: 20px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
-  footer img { height: 44px; width: auto; }
-  footer p { margin: 14px 0 0; max-width: 820px; }
-  footer a { color: var(--muted); }
-
-  @media (max-width: 900px) {
-    nav a:not(.cta) { display: none; }
-    .hero .wrap { grid-template-columns: 1fr; padding-top: 36px; }
-    .hero .cams { justify-self: center; max-width: 300px; }
-    .hero .pitch { font-size: 21px; }
-    .stats, .cards, .contact-grid, .about { grid-template-columns: 1fr; }
-    .steps { grid-template-columns: 1fr 1fr; }
-    .tool { grid-template-columns: 1fr; text-align: center; justify-items: center; }
-    .tool .actions { flex-direction: row; justify-content: center; }
-    h2 { font-size: 28px; }
-  }
-  @media (max-width: 520px) { .steps { grid-template-columns: 1fr; } }
-</style>
+<link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
 <div class="stripe"></div>
@@ -134,9 +20,9 @@
     <a class="logo" href="#" aria-label="Pan-Optes Productions : accueil"><img src="assets/panoptes-prod-dark.png" alt="Pan-Optes Productions" width="720" height="641"></a>
     <nav aria-label="Navigation principale">
       <a href="#prestations">Prestations</a>
-      <a href="#deroulement">Déroulement</a>
-      <a href="#outils">EasyIP Mac</a>
-      <a href="#association">L'association</a>
+      <a href="technique/">Technique</a>
+      <a href="references/">Ils nous font confiance</a>
+      <a href="easyip/">EasyIP Mac</a>
       <a class="cta" href="#contact">Contact</a>
     </nav>
   </div>
@@ -237,15 +123,19 @@
 </section>
 
 <section id="association">
-  <div class="wrap about">
+  <div class="wrap split">
     <div>
       <h2>L'association</h2>
-      <p><strong>Pan-Optes Productions</strong> est une association basée à Solliès-Pont, dans le Var. Passionnés de vidéo et de spectacle vivant, ses membres mettent leur savoir-faire et leur régie mobile au service des événements locaux.</p>
+      <p><strong style="color:var(--text)">Pan-Optes Productions</strong> est une association basée à Solliès-Pont, dans le Var. Passionnés de vidéo et de spectacle vivant, ses membres mettent leur savoir-faire et leur régie mobile au service des événements locaux.</p>
       <p>Pan-Optes, comme Argos Panoptès, le géant aux cent yeux de la mythologie grecque : rien ne lui échappait. C'est un peu notre promesse pour vos événements.</p>
+      <div class="actions" style="margin-top:22px">
+        <a class="btn ghost" href="technique/">Notre matériel</a>
+        <a class="btn ghost" href="references/">Ils nous font confiance</a>
+      </div>
     </div>
-    <div class="emblem">
-      <img src="assets/panoptes-dark.png" alt="Logo Pan-Optes : un paon aux plumes colorées" width="600" height="489" loading="lazy">
-    </div>
+    <figure class="photo" style="margin:0">
+      <img src="assets/regie-studio.webp" alt="Le studio Pan-Optes : caméras PTZ sur pied, écran multiviewer et lyres colorées sous une structure alu, logo Pan-Optes lumineux au mur" width="1376" height="768" loading="lazy">
+    </figure>
   </div>
 </section>
 
@@ -280,7 +170,7 @@
   <div class="wrap">
     <div class="row">
       <img src="assets/panoptes-prod-dark.png" alt="Pan-Optes Productions" width="720" height="641">
-      <div>© Pan-Optes Productions · <a href="easyip/">EasyIP Mac</a> · <a href="https://github.com/PanOptes-prod/Easyip-mac">Code source</a></div>
+      <div>© Pan-Optes Productions · <a href="technique/">Technique</a> · <a href="references/">Ils nous font confiance</a> · <a href="easyip/">EasyIP Mac</a> · <a href="https://github.com/PanOptes-prod/Easyip-mac">Code source</a></div>
     </div>
     <p>Pan-Optes Productions est une association indépendante, ni affiliée à Panasonic, ni approuvée par Panasonic. Panasonic, AW-HE et AW-UE sont des marques de Panasonic Holdings Corporation.</p>
   </div>
