@@ -40,9 +40,15 @@ SIGN_ID="Developer ID Application: … (TEAMID)" NOTARY_PROFILE=panoptes bash bu
 
 À chaque envoi de code, le workflow `ci.yml` lance les tests et la compilation.
 
-## Page web
+## Site web
 
-La page de présentation est dans `docs/` (HTML statique, FR/EN, clair/sombre). Pour la publier : Settings › Pages › « Deploy from a branch » › `main` / `docs`. Les liens de téléchargement sont déduits de l'adresse `…github.io/<dépôt>/` ; sur un autre domaine, renseignez `<meta name="repo">` dans `docs/index.html`.
+Le site est dans `docs/` (HTML statique, publié par GitHub Pages sur `https://panoptes-prod.fr`) :
+
+- `docs/index.html` : site de l'association (prestations, déroulement, outils, contact) ;
+- `docs/easyip/` : page de l'app EasyIP Mac (FR/EN, clair/sombre) ;
+- `docs/CNAME` : domaine personnalisé. Configuration Pages et DNS OVH : voir [DNS-OVH.md](DNS-OVH.md).
+
+Les liens de téléchargement de la page EasyIP viennent de `<meta name="repo">` dans `docs/easyip/index.html`.
 
 Les captures d'écran viennent du mode démo de l'app, sans caméra ni réseau :
 ```bash
@@ -69,7 +75,7 @@ python3 scripts/fake_camera.py --locked       # simule des caméras allumées de
 | `Packaging` | Info.plist, icône, logos clair/sombre, textes localisés, lisez-moi du DMG |
 | `scripts/fake_camera.py` | Simulateur de caméras |
 | `scripts/python` | Ancien outil en ligne de commande (`scan`, `set`), Python 3 sans dépendance |
-| `docs` | Page web (GitHub Pages) |
+| `docs` | Site web (GitHub Pages) |
 | `.github/workflows` | Tests automatiques et publication des versions |
 
 ## Licence
