@@ -153,7 +153,7 @@ nav a[aria-current="page"] { opacity: 1; color: var(--yellow); }
 .ref .type { --c: var(--blue); font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--c);
              background: color-mix(in srgb, var(--c) 16%, transparent); border-radius: 999px; padding: 3px 10px; }
 .type.artiste { --c: var(--orange); } .type.ecole { --c: var(--blue); }
-.type.association { --c: var(--green); } .type.collectivite { --c: var(--yellow); } .type.entreprise { --c: var(--red); }
+.type.association { --c: var(--green); } .type.paroisse { --c: #B48CE0; } .type.collectivite { --c: var(--yellow); } .type.entreprise { --c: var(--red); }
 .ref h3 { margin: 4px 0 0; font-size: 20px; }
 .ref p { margin: 0; color: var(--muted); font-size: 15.5px; flex: 1; }
 .ref .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
