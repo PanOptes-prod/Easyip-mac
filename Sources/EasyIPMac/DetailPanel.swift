@@ -59,7 +59,7 @@ struct DetailPanel: View {
 
             HStack {
                 Button { m.suggest() } label: { Label(tr("Proposer une IP libre", "Suggest a free IP"), systemImage: "wand.and.stars") }
-                    .disabled(m.target == nil || m.busy)
+                    .disabled(m.selectedIface == nil || m.busy)
                     .help(tr("Choisit une adresse libre dans le réseau du Mac (vérifiée par ping) et reprend sa passerelle.",
                              "Picks a free address in the Mac's network (checked by ping) and uses its gateway."))
                 Button(tr("Rétablir", "Reset")) { m.fillForm() }
@@ -141,16 +141,17 @@ struct CameraCard: View {
                 Spacer()
             }
             if m.isCompatible(c) {
-                StatusBadge(text: tr("Dans le réseau du Mac", "In the Mac's network"), systemImage: "checkmark.circle.fill", color: Brand.ok)
+                StatusBadge(text: tr("Dans le réseau de \(c.iface)", "In \(c.iface)'s network"), systemImage: "checkmark.circle.fill", color: Brand.ok)
             } else {
-                StatusBadge(text: tr("Hors du réseau du Mac", "Outside the Mac's network"), systemImage: "exclamationmark.triangle.fill", color: Brand.warning)
+                StatusBadge(text: tr("Hors du réseau de \(c.iface)", "Outside \(c.iface)'s network"), systemImage: "exclamationmark.triangle.fill", color: Brand.warning)
             }
             VStack(spacing: 6) {
                 InfoRow(label: tr("Adresse IP", "IP address"), value: c.ip, copy: { m.copy(c.ip) })
                 InfoRow(label: tr("Masque", "Mask"), value: c.mask)
                 InfoRow(label: tr("Passerelle", "Gateway"), value: c.gw)
                 InfoRow(label: "MAC", value: c.mac, copy: { m.copy(c.mac) })
-                InfoRow(label: tr("Interface", "Interface"), value: c.iface)
+                InfoRow(label: tr("Reliée par", "Connected via"),
+                        value: m.iface(of: c).map { "\($0.displayName) (\($0.name)), \($0.cidrText)" } ?? c.iface)
                 InfoRow(label: tr("Dernier signal", "Last seen"), value: relativeAge(c.lastSeen, now: m.now))
             }
             Button { m.openWeb(c) } label: {

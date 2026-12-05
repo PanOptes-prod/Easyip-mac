@@ -25,9 +25,6 @@ enum CameraOp: Equatable {
 final class Model: ObservableObject {
     @Published var cameras: [Camera] = []
     @Published var interfaces: [NetIface] = []
-    @Published var targetIface: String = "" {
-        didSet { if targetIface != oldValue { UserDefaults.standard.set(targetIface, forKey: "iface") } }
-    }
     @Published var log: [LogEntry] = []
     @Published var busy = false
     @Published var activity: String? = nil
@@ -40,6 +37,8 @@ final class Model: ObservableObject {
     @Published var mask = ""
     @Published var gw = ""
     @Published var failAlert: String? = nil
+    /// Interfaces sur lesquelles macOS refuse d'envoyer le broadcast (nom → message d'erreur).
+    @Published var sendFailures: [String: String] = [:]
     @Published var now = Date()
     @Published var lang: String = appLang {
         didSet {
@@ -63,7 +62,6 @@ final class Model: ObservableObject {
     func start() {
         if demo { startDemo(); return }
         guard timer == nil else { return }
-        if let saved = UserDefaults.standard.string(forKey: "iface") { targetIface = saved }
         refreshInterfaces()
         scan()
         info(tr("Recherche des caméras Panasonic sur toutes les interfaces Ethernet…", "Searching for Panasonic cameras on all Ethernet interfaces…"))
@@ -75,7 +73,6 @@ final class Model: ObservableObject {
         let iface = NetIface(name: "en7", displayName: "Ethernet USB", isWiFi: false, index: 0,
                              mac: [0, 0, 0, 0, 0, 0], ip: ipToUInt("192.168.0.240")!, mask: ipToUInt("255.255.255.0")!)
         interfaces = [iface]
-        targetIface = iface.name
         let now = Date()
         func cam(_ mac: String, _ ip: String, _ gw: String, _ model: String, _ title: String, _ age: Double) -> Camera {
             Camera(mac: mac, ip: ip, mask: "255.255.255.0", gw: gw, model: model, title: title,
@@ -98,6 +95,27 @@ final class Model: ObservableObject {
                 .replacingOccurrences(of: " en ", with: " at ")))
         }
         ops["A8:13:74:C1:22:9B"] = .success("192.168.0.12")
+
+        // « --demo --stress » : change d'interface et d'état en boucle, comme un câble branché/débranché.
+        if CommandLine.arguments.contains("--stress") {
+            let wifi = NetIface(name: "en0", displayName: "Wi-Fi", isWiFi: true, index: 0,
+                                mac: [0, 0, 0, 0, 0, 0], ip: ipToUInt("192.168.0.125")!, mask: ipToUInt("255.255.255.0")!)
+            let usb32 = NetIface(name: "en8", displayName: "USB LAN", isWiFi: false, index: 0,
+                                 mac: [0, 0, 0, 0, 0, 0], ip: ipToUInt("192.168.0.238")!, mask: 0xFFFF_FFFF)
+            var n = 0
+            timer = Timer.scheduledTimer(withTimeInterval: 0.15, repeats: true) { [weak self] _ in
+                guard let self = self else { return }
+                n += 1
+                self.interfaces = n % 3 == 0 ? [iface, wifi] : (n % 3 == 1 ? [wifi, usb32] : [usb32])
+                let mac = self.cameras[n % self.cameras.count].mac
+                self.ops[mac] = n % 2 == 0 ? .running("…") : nil
+                if n % 4 == 0 { self.cameras.shuffle() }
+                if n % 7 == 0 { self.cameras.removeLast() } else if self.cameras.count < 4 {
+                    self.cameras.append(cam("A8:13:74:00:00:\(String(format: "%02X", n % 256))", "10.1.1.\(n % 250)", "10.1.1.1", "AW-UE80", "CAM:X", 0))
+                }
+                if n == 1 { print("stress: running") }
+            }
+        }
     }
 
     private func tick() {
@@ -130,9 +148,6 @@ final class Model: ObservableObject {
         lock.unlock()
         DispatchQueue.main.async {
             if self.interfaces != list { self.interfaces = list }
-            if !list.contains(where: { $0.name == self.targetIface }) {
-                self.targetIface = (list.first(where: { !$0.isLinkLocal && !$0.isWiFi }) ?? list.first)?.name ?? ""
-            }
         }
     }
 
@@ -141,8 +156,18 @@ final class Model: ObservableObject {
         lock.lock()
         let socks = Array(sockets.values)
         lock.unlock()
+        var failures: [String: String] = [:]
         for s in socks {
-            s.sendBroadcast(Proto.buildGet(pcMac: s.iface.mac, pcIP: ipBytes(s.iface.ipText) ?? [0, 0, 0, 0]))
+            if !s.sendBroadcast(Proto.buildGet(pcMac: s.iface.mac, pcIP: ipBytes(s.iface.ipText) ?? [0, 0, 0, 0])) {
+                failures[s.iface.name] = s.lastErrorText
+            }
+        }
+        DispatchQueue.main.async {
+            for (name, err) in failures where self.sendFailures[name] == nil {
+                self.warn(tr("Impossible d'envoyer sur \(name) (\(err)). Vérifiez le masque de sous-réseau de cette interface.",
+                             "Cannot send on \(name) (\(err)). Check this interface's subnet mask."))
+            }
+            if self.sendFailures != failures { self.sendFailures = failures }
         }
     }
 
@@ -177,17 +202,35 @@ final class Model: ObservableObject {
     // MARK: Données affichées
 
     var sortedCameras: [Camera] { cameras.sorted(using: sortOrder) }
-    var target: NetIface? { interfaces.first(where: { $0.name == targetIface }) }
     var selectedCamera: Camera? { cameras.first(where: { $0.mac == selected }) }
 
-    func isCompatible(_ c: Camera) -> Bool { target?.contains(c.ip) ?? false }
+    /// Interface du Mac par laquelle la caméra est reliée (celle d'où arrivent ses paquets).
+    func iface(of c: Camera) -> NetIface? { interfaces.first(where: { $0.name == c.iface }) }
+    /// La caméra est dans le réseau de l'interface qui la relie au Mac.
+    func isCompatible(_ c: Camera) -> Bool { iface(of: c)?.contains(c.ip) ?? false }
     var outsideCount: Int { cameras.filter { !isCompatible($0) }.count }
+
+    /// Interfaces sans broadcast possible (masque /31 ou /32, ou envoi refusé par macOS).
+    var brokenInterfaces: [NetIface] { interfaces.filter { $0.prefix >= 31 || sendFailures[$0.name] != nil } }
+    /// Interfaces utilisables qui partagent un même réseau (ex. Wi-Fi et Ethernet tous deux en 192.168.0.x).
+    var overlappingInterfaces: [(NetIface, NetIface)] {
+        let ok = interfaces.filter { $0.prefix < 31 && !$0.isLinkLocal }
+        var out: [(NetIface, NetIface)] = []
+        for (i, a) in ok.enumerated() { for b in ok[(i + 1)...] {
+            let m = a.mask & b.mask
+            if (a.ip & m) == (b.ip & m) { out.append((a, b)) }
+        } }
+        return out
+    }
+    /// Aucune interface filaire, même mal réglée : seulement du Wi-Fi.
+    var onlyWiFi: Bool { !interfaces.isEmpty && interfaces.allSatisfy(\.isWiFi) }
 
     /// Problèmes de la configuration saisie dans le formulaire.
     var formIssues: [AddressIssue] {
         let others = cameras.filter { $0.mac != selected }.map { (mac: $0.mac, ip: $0.ip) }
+        let t = selectedCamera.flatMap(iface(of:))
         return checkAddress(ip: ip, mask: mask, gateway: gw, otherCameras: others,
-                            macIP: target?.ip, macMask: target?.mask)
+                            macIP: t?.ip, macMask: t?.mask)
     }
     var formUnchanged: Bool {
         guard let c = selectedCamera else { return true }
@@ -226,9 +269,15 @@ final class Model: ObservableObject {
 
     // MARK: Suggestion d'adresse
 
+    /// Interface utilisable reliant la caméra sélectionnée (pour proposer une adresse).
+    var selectedIface: NetIface? {
+        guard let c = selectedCamera, let t = iface(of: c), t.prefix < 31 else { return nil }
+        return t
+    }
+
     func suggest() {
         if demo { return }
-        guard let t = target else { return }
+        guard let t = selectedIface else { return }
         let used = Set(cameras.compactMap { ipToUInt($0.ip) })
         setActivity(tr("Recherche d'une adresse libre dans \(t.cidrText)…", "Looking for a free address in \(t.cidrText)…"))
         DispatchQueue.global().async {
@@ -260,7 +309,16 @@ final class Model: ObservableObject {
 
         setOp(mac, .running(tr("Envoi de la configuration…", "Sending configuration…")))
         let setPkt = Proto.buildSet(cam: cam, pcMac: pcMac, pcIP: pcIP, newIP: nip, mask: nmask, gw: ngw)
-        for _ in 0..<3 { s.sendBroadcast(setPkt); Thread.sleep(forTimeInterval: 0.1) }
+        guard s.sendBroadcast(setPkt) else {
+            let msg = tr("Envoi impossible sur \(cam.iface) (\(s.lastErrorText)). Vérifiez le masque de sous-réseau de cette interface dans Réglages Système › Réseau (255.255.255.0 par exemple).",
+                         "Cannot send on \(cam.iface) (\(s.lastErrorText)). Check this interface's subnet mask in System Settings › Network (e.g. 255.255.255.0).")
+            error("✘ " + msg)
+            setOp(mac, .failed(tr("Envoi impossible", "Cannot send")))
+            DispatchQueue.main.async { self.failAlert = msg }
+            return false
+        }
+        for _ in 0..<2 { Thread.sleep(forTimeInterval: 0.1); s.sendBroadcast(setPkt) }
+        Thread.sleep(forTimeInterval: 0.1)
         lock.lock(); let acked = acks.contains(mac); lock.unlock()
         if !acked { warn(tr("Pas d'accusé de réception de la caméra. Si elle est allumée depuis plus de 20 min, éteignez-la puis rallumez-la.", "No acknowledgement from the camera. If it has been powered on for more than 20 min, switch it off and on again.")) }
 
@@ -301,25 +359,29 @@ final class Model: ObservableObject {
         }
     }
 
-    /// Met toutes les caméras hors réseau dans le sous-réseau de l'interface choisie.
-    func autoAssign() {
+    /// Met chaque caméra hors réseau dans le réseau de l'interface du Mac qui la relie.
+    func autoAssign(only: Set<String>? = nil) {
         if demo { return }
-        guard let t = target else { return }
-        let todo = cameras.filter { !isCompatible($0) }.sorted { $0.mac < $1.mac }
-        if todo.isEmpty { info(tr("Toutes les caméras sont déjà dans ce réseau.", "All cameras are already in this network.")); return }
+        let todo = cameras.filter { !isCompatible($0) && (only?.contains($0.mac) ?? true) }.sorted { $0.mac < $1.mac }
+        if todo.isEmpty { info(tr("Toutes les caméras sont déjà dans le réseau du Mac.", "All cameras are already in the Mac's network.")); return }
+        let ifaces = Dictionary(uniqueKeysWithValues: interfaces.map { ($0.name, $0) })
         var used = Set(cameras.compactMap { ipToUInt($0.ip) })
         busy = true
         DispatchQueue.global().async {
-            let gw = defaultGateway(in: t)
-            let mask = uintToIP(t.mask)
             var done = 0
             for (n, c) in todo.enumerated() {
                 self.setActivity(tr("Caméra \(n + 1) sur \(todo.count) : \(c.displayName)…", "Camera \(n + 1) of \(todo.count): \(c.displayName)…"))
+                guard let t = ifaces[c.iface], t.prefix < 31 else {
+                    self.error(tr("\(c.displayName) : l'interface \(c.iface) ne permet pas d'envoyer (masque de sous-réseau à corriger).",
+                                  "\(c.displayName): interface \(c.iface) cannot send (subnet mask needs fixing)."))
+                    self.setOp(c.mac, .failed(tr("Interface inutilisable", "Unusable interface")))
+                    continue
+                }
                 guard let ip = nextFreeIP(iface: t, used: used) else {
-                    self.error(tr("Plus d'adresse libre dans \(t.cidrText).", "No free address left in \(t.cidrText).")); break
+                    self.error(tr("Plus d'adresse libre dans \(t.cidrText).", "No free address left in \(t.cidrText).")); continue
                 }
                 used.insert(ip)
-                if self.applySync(mac: c.mac, ip: uintToIP(ip), mask: mask, gw: gw) { done += 1 }
+                if self.applySync(mac: c.mac, ip: uintToIP(ip), mask: uintToIP(t.mask), gw: defaultGateway(in: t)) { done += 1 }
             }
             self.info(tr("Terminé : \(done) sur \(todo.count) caméra(s) déplacée(s).", "Done: \(done) of \(todo.count) camera(s) moved."))
             DispatchQueue.main.async { self.busy = false; self.activity = nil; self.fillForm() }

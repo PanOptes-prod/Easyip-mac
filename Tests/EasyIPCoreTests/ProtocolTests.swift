@@ -76,3 +76,28 @@ final class AddressTests: XCTestCase {
         XCTAssertEqual(ip.map(uintToIP), "192.168.0.203")
     }
 }
+
+final class SocketTests: XCTestCase {
+    /// Message de contrôle IP_RECVIF : cmsghdr (len 20, IPPROTO_IP, type 20) + sockaddr_dl (index 28).
+    func testArrivalIndex() {
+        var c: [UInt8] = []
+        func u32(_ v: UInt32) { withUnsafeBytes(of: v) { c += $0 } }
+        u32(20); u32(UInt32(IPPROTO_IP)); u32(20)
+        c += [8, UInt8(AF_LINK)]; withUnsafeBytes(of: UInt16(28)) { c += $0 }; c += [0, 0, 0, 0]
+        XCTAssertEqual(IfaceSocket.arrivalIndex(c, length: c.count), 28)
+        XCTAssertNil(IfaceSocket.arrivalIndex(c, length: 0))
+        XCTAssertNil(IfaceSocket.arrivalIndex(Array(c.prefix(10)), length: 10))
+    }
+
+    func testAcceptsOnlyOwnInterface() {
+        XCTAssertTrue(IfaceSocket.accepts(arrival: 14, socketIndex: 14))
+        XCTAssertFalse(IfaceSocket.accepts(arrival: 28, socketIndex: 14))
+    }
+
+    func testSlash32Interface() {
+        let i = NetIface(name: "en8", displayName: "USB LAN", isWiFi: false, index: 28,
+                         mac: [0, 0, 0, 0, 0, 0], ip: 0xC0A8_00EE, mask: 0xFFFF_FFFF)
+        XCTAssertEqual(i.prefix, 32)
+        XCTAssertNil(nextFreeIP(iface: i, used: [], isAlive: { _ in false }))
+    }
+}

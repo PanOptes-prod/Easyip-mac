@@ -16,16 +16,17 @@ enum IntegrationTest {
             }
             return done()
         }
-        print("Interface :", m.target.map { "\($0.name) \($0.cidrText)" } ?? "aucune")
-        guard wait(12, until: { m.cameras.count >= 2 && m.target != nil }) else {
+        guard wait(12, until: { m.cameras.count >= 2 && !m.interfaces.isEmpty }) else {
             print("FAIL  caméras non détectées (\(m.cameras.count))"); return 1
         }
-        for c in m.sortedCameras { print("      \(c.displayName) \(c.mac) \(c.ip) \(m.isCompatible(c) ? "dans le réseau" : "HORS RÉSEAU")") }
-        let outside = m.cameras.filter { !m.isCompatible($0) }.map(\.mac)
+        for i in m.interfaces { print("      interface \(i.name) \(i.cidrText) \(i.prefix >= 31 ? "(inutilisable)" : "")") }
+        for c in m.sortedCameras { print("      \(c.displayName) \(c.mac) \(c.ip) via \(c.iface) \(m.isCompatible(c) ? "dans le réseau" : "HORS RÉSEAU")") }
+        // Seules les caméras du simulateur (MAC A8:13:74:00:00:xx) sont modifiées, jamais une vraie caméra.
+        let outside = m.cameras.filter { !m.isCompatible($0) && $0.mac.hasPrefix("A8:13:74:00:00:") }.map(\.mac)
         print("OK    \(m.cameras.count) caméras détectées, \(outside.count) hors réseau")
         guard !outside.isEmpty else { print("FAIL  aucune caméra hors réseau à déplacer"); return 1 }
 
-        m.autoAssign()
+        m.autoAssign(only: Set(outside))
         guard wait(40, until: { !m.busy }) else { print("FAIL  délai dépassé"); return 1 }
         _ = wait(6, until: { outside.allSatisfy { mac in m.cameras.first { $0.mac == mac }.map(m.isCompatible) ?? false } })
         var ok = true

@@ -10,10 +10,23 @@ struct ContentView: View {
         VStack(spacing: 0) {
             HeaderView()
             BrandStripe()
-            if let t = m.target, t.isWiFi {
+            if m.onlyWiFi {
                 Callout(systemImage: "wifi.exclamationmark", color: Brand.warning,
-                        text: tr("L'interface choisie est en Wi-Fi : le broadcast vers les caméras est souvent bloqué. Préférez un câble Ethernet sur le même switch que les caméras.",
-                                 "The selected interface is Wi-Fi: broadcast to the cameras is often blocked. Prefer an Ethernet cable on the same switch as the cameras."))
+                        text: tr("Le Mac n'est relié qu'en Wi-Fi : le broadcast vers les caméras est souvent bloqué. Branchez un câble Ethernet sur le même switch que les caméras.",
+                                 "The Mac is only on Wi-Fi: broadcast to the cameras is often blocked. Plug an Ethernet cable into the same switch as the cameras."))
+                    .padding([.horizontal, .top], 12)
+            }
+            ForEach(Array(m.overlappingInterfaces.enumerated()), id: \.offset) { _, pair in
+                let (a, b) = pair
+                Callout(systemImage: "arrow.triangle.branch", color: Brand.warning,
+                        text: tr("\(a.displayName) (\(a.name)) et \(b.displayName) (\(b.name)) utilisent le même réseau \(a.prefix <= b.prefix ? a.cidrText : b.cidrText) : le Mac ne sait pas par lequel joindre les caméras (interface web, ping). Donnez au réseau des caméras une plage distincte, par exemple 192.168.10.x.",
+                                 "\(a.displayName) (\(a.name)) and \(b.displayName) (\(b.name)) use the same network \(a.prefix <= b.prefix ? a.cidrText : b.cidrText): the Mac cannot tell which one reaches the cameras (web interface, ping). Give the camera network its own range, e.g. 192.168.10.x."))
+                    .padding([.horizontal, .top], 12)
+            }
+            ForEach(m.brokenInterfaces) { i in
+                Callout(systemImage: "exclamationmark.octagon.fill", color: Brand.error,
+                        text: tr("\(i.displayName) (\(i.name)) a le masque \(uintToIP(i.mask)) : macOS ne peut pas y envoyer de broadcast, donc ni recherche ni changement d'IP par cette interface. Dans Réglages Système › Réseau › \(i.displayName) › Détails › TCP/IP, réglez le masque sur 255.255.255.0 (par exemple).",
+                                 "\(i.displayName) (\(i.name)) has subnet mask \(uintToIP(i.mask)): macOS cannot broadcast on it, so no search or IP change through this interface. In System Settings › Network › \(i.displayName) › Details › TCP/IP, set the mask to 255.255.255.0 (for example)."))
                     .padding([.horizontal, .top], 12)
             }
             if m.interfaces.isEmpty {
@@ -34,25 +47,14 @@ struct ContentView: View {
             StatusBar()
         }
         .toolbar {
-            ToolbarItemGroup(placement: .navigation) {
-                Picker(selection: $m.targetIface) {
-                    ForEach(m.interfaces) { i in
-                        Text("\(i.displayName) (\(i.name)) — \(i.ipText)/\(i.prefix)").tag(i.name)
-                    }
-                } label: {
-                    Label(tr("Interface", "Interface"), systemImage: "network")
-                }
-                .frame(minWidth: 260)
-                .help(tr("Interface réseau du Mac utilisée comme référence pour le réseau cible.", "Mac network interface used as the reference for the target network."))
-            }
             ToolbarItemGroup(placement: .primaryAction) {
                 Button { m.scan() } label: { Label(tr("Rechercher", "Scan"), systemImage: "arrow.clockwise") }
                     .help(tr("Relancer la recherche (⌘R)", "Search again (⌘R)"))
                 Button { askAuto = true } label: {
-                    Label(tr("Tout mettre dans ce réseau", "Move all into this network"), systemImage: "arrow.triangle.merge")
+                    Label(tr("Tout mettre dans le réseau du Mac", "Move all into the Mac's network"), systemImage: "arrow.triangle.merge")
                 }
-                .disabled(m.busy || m.target == nil || m.outsideCount == 0)
-                .help(tr("Donner une adresse libre du réseau du Mac à chaque caméra hors réseau.", "Give each camera outside the network a free address in the Mac's network."))
+                .disabled(m.busy || m.outsideCount == 0)
+                .help(tr("Donner à chaque caméra hors réseau une adresse libre dans le réseau de l'interface qui la relie au Mac.", "Give each camera outside the network a free address in the network of the interface connecting it to the Mac."))
                 Picker(selection: $m.lang) {
                     Text("Français").tag("fr")
                     Text("English").tag("en")
@@ -64,8 +66,8 @@ struct ContentView: View {
             Button(tr("Continuer", "Continue")) { m.autoAssign() }
             Button(tr("Annuler", "Cancel"), role: .cancel) {}
         } message: {
-            Text(tr("\(plural(m.outsideCount, "caméra hors réseau recevra", "caméras hors réseau recevront", "camera outside the network will get", "cameras outside the network will get")) une adresse libre dans \(m.target?.cidrText ?? "?").",
-                    "\(plural(m.outsideCount, "", "", "camera outside the network will get", "cameras outside the network will get")) a free address in \(m.target?.cidrText ?? "?")."))
+            Text(plural(m.outsideCount, "caméra hors réseau recevra", "caméras hors réseau recevront", "camera outside the network will get", "cameras outside the network will get")
+                 + tr(" une adresse libre dans le réseau de l'interface du Mac qui la relie.", " a free address in the network of the Mac interface connecting it."))
         }
         .alert(tr("Changement d'adresse non confirmé", "Address change not confirmed"),
                isPresented: Binding(get: { m.failAlert != nil }, set: { if !$0 { m.failAlert = nil } })) {
@@ -125,7 +127,7 @@ struct CameraTable: View {
 
     var body: some View {
         Table(m.sortedCameras, selection: $m.selected, sortOrder: $m.sortOrder) {
-            TableColumn("") { c in StateIcon(camera: c) }
+            TableColumn("") { c in StateIcon(compatible: m.isCompatible(c), op: m.ops[c.mac]) }
                 .width(22)
             TableColumn(tr("Caméra", "Camera"), value: \Camera.displayName) { c in
                 HStack(spacing: 6) {
@@ -157,19 +159,21 @@ struct CameraTable: View {
     }
 }
 
+/// Icône d'état d'une ligne du tableau. Reçoit ses valeurs en paramètres : les cellules d'un Table
+/// macOS ne reçoivent pas toujours les environmentObject (plantage constaté en 1.1.0).
 struct StateIcon: View {
-    @EnvironmentObject var m: Model
-    let camera: Camera
+    let compatible: Bool
+    let op: CameraOp?
 
     var body: some View {
-        switch m.ops[camera.mac] {
+        switch op {
         case .running?:
             ProgressView().controlSize(.small).scaleEffect(0.7)
         case .failed?:
             Image(systemName: "xmark.octagon.fill").foregroundColor(Brand.error)
                 .help(tr("Le dernier changement d'adresse n'a pas été confirmé.", "The last address change was not confirmed."))
         default:
-            if m.isCompatible(camera) {
+            if compatible {
                 Image(systemName: "checkmark.circle.fill").foregroundColor(Brand.ok)
                     .help(tr("Dans le réseau du Mac", "In the Mac's network"))
             } else {
@@ -265,10 +269,16 @@ struct StatusBar: View {
             if let a = m.activity {
                 ProgressView().controlSize(.small).scaleEffect(0.6).frame(width: 14, height: 14)
                 Text(a)
-            } else if let t = m.target {
-                Image(systemName: t.isWiFi ? "wifi" : "cable.connector").foregroundColor(.secondary)
-                Text(tr("Réseau du Mac : \(t.cidrText) — \(t.displayName), IP \(t.ipText)",
-                        "Mac network: \(t.cidrText) — \(t.displayName), IP \(t.ipText)"))
+            } else {
+                Text(tr("Interfaces :", "Interfaces:")).foregroundColor(.secondary)
+                ForEach(m.interfaces) { i in
+                    HStack(spacing: 3) {
+                        Image(systemName: i.isWiFi ? "wifi" : "cable.connector")
+                            .foregroundColor(m.brokenInterfaces.contains(i) ? Brand.error : .secondary)
+                        Text("\(i.displayName) (\(i.name)) \(i.ipText)/\(i.prefix)")
+                    }
+                    .help(m.brokenInterfaces.contains(i) ? tr("Envoi impossible sur cette interface", "Cannot send on this interface") : "")
+                }
             }
             Spacer()
             Text("v\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev") · Pan-Optes")
