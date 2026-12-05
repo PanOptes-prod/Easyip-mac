@@ -1,0 +1,43 @@
+# Publication d'une version : crée le DMG et la « Release » GitHub.
+#
+#   1. Mettre à jour VERSION et CHANGELOG.md, puis pousser sur main.
+#   2. git tag v1.1.0 && git push origin v1.1.0
+#
+# Le DMG est publié sous deux noms : EasyIPMac-<version>.dmg et EasyIPMac.dmg
+# (ce dernier sert au lien « dernière version » de la page web).
+name: Release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier que le tag correspond au fichier VERSION
+        run: |
+          VERSION=$(tr -d '[:space:]' < VERSION)
+          if [ "${GITHUB_REF_NAME}" != "v${VERSION}" ]; then
+            echo "Le tag ${GITHUB_REF_NAME} ne correspond pas à VERSION (${VERSION})."; exit 1
+          fi
+          echo "VERSION=${VERSION}" >> "$GITHUB_ENV"
+
+      - name: Compiler, tester et créer le DMG
+        run: bash build.sh
+
+      - name: Publier la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp "dist/EasyIPMac-${VERSION}.dmg" dist/EasyIPMac.dmg
+          # Notes de version : la section correspondante de CHANGELOG.md
+          awk -v v="## ${VERSION}" 'index($0, v) == 1 {f=1; next} /^## / {f=0} f' CHANGELOG.md > notes.md
+          gh release create "${GITHUB_REF_NAME}" \
+            --title "EasyIP Mac ${VERSION}" \
+            --notes-file notes.md \
+            "dist/EasyIPMac-${VERSION}.dmg" dist/EasyIPMac.dmg

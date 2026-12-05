@@ -1,0 +1,339 @@
+import SwiftUI
+import AppKit
+import EasyIPCore
+
+struct LogEntry: Identifiable {
+    enum Level { case info, success, warning, error }
+    let id = UUID()
+    let date: Date
+    let level: Level
+    let text: String
+
+    var line: String {
+        let f = DateFormatter(); f.dateFormat = "HH:mm:ss"
+        return "\(f.string(from: date))  \(text)"
+    }
+}
+
+/// État d'une opération de changement d'IP pour une caméra.
+enum CameraOp: Equatable {
+    case running(String)   // étape en cours
+    case success(String)   // nouvelle IP
+    case failed(String)    // raison
+}
+
+final class Model: ObservableObject {
+    @Published var cameras: [Camera] = []
+    @Published var interfaces: [NetIface] = []
+    @Published var targetIface: String = "" {
+        didSet { if targetIface != oldValue { UserDefaults.standard.set(targetIface, forKey: "iface") } }
+    }
+    @Published var log: [LogEntry] = []
+    @Published var busy = false
+    @Published var activity: String? = nil
+    @Published var ops: [String: CameraOp] = [:]
+    @Published var sortOrder: [KeyPathComparator<Camera>] = [KeyPathComparator(\Camera.ipValue)]
+    @Published var selected: String? = nil {
+        didSet { if selected != oldValue { fillForm() } }
+    }
+    @Published var ip = ""
+    @Published var mask = ""
+    @Published var gw = ""
+    @Published var failAlert: String? = nil
+    @Published var now = Date()
+    @Published var lang: String = appLang {
+        didSet {
+            appLang = lang
+            UserDefaults.standard.set(lang, forKey: "lang")
+        }
+    }
+
+    private var sockets: [String: IfaceSocket] = [:]
+    private var store: [String: Camera] = [:]
+    private var acks: Set<String> = []
+    private let lock = NSLock()
+    private var timer: Timer?
+    private var clock: Timer?
+
+    /// Mode démo (« --demo ») : caméras fictives, aucun accès réseau. Sert aux captures d'écran.
+    let demo = CommandLine.arguments.contains("--demo")
+
+    // MARK: Démarrage et boucle de recherche
+
+    func start() {
+        if demo { startDemo(); return }
+        guard timer == nil else { return }
+        if let saved = UserDefaults.standard.string(forKey: "iface") { targetIface = saved }
+        refreshInterfaces()
+        scan()
+        info(tr("Recherche des caméras Panasonic sur toutes les interfaces Ethernet…", "Searching for Panasonic cameras on all Ethernet interfaces…"))
+        timer = Timer.scheduledTimer(withTimeInterval: 5, repeats: true) { [weak self] _ in self?.tick() }
+        clock = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.now = Date() }
+    }
+
+    private func startDemo() {
+        let iface = NetIface(name: "en7", displayName: "Ethernet USB", isWiFi: false, index: 0,
+                             mac: [0, 0, 0, 0, 0, 0], ip: ipToUInt("192.168.0.240")!, mask: ipToUInt("255.255.255.0")!)
+        interfaces = [iface]
+        targetIface = iface.name
+        let now = Date()
+        func cam(_ mac: String, _ ip: String, _ gw: String, _ model: String, _ title: String, _ age: Double) -> Camera {
+            Camera(mac: mac, ip: ip, mask: "255.255.255.0", gw: gw, model: model, title: title,
+                   tags: [:], iface: "en7", lastSeen: now.addingTimeInterval(-age))
+        }
+        cameras = [cam("A8:13:74:2E:01:A4", "192.168.0.10", "192.168.0.254", "AW-UE150", "CAM1:SCENE", 1),
+                   cam("A8:13:74:2E:07:3C", "192.168.0.11", "192.168.0.254", "AW-UE100", "CAM2:JARDIN", 3),
+                   cam("A8:13:74:BF:84:2C", "10.0.0.50", "10.0.0.1", "AW-HE40-4", "CAM3:PUBLIC", 2),
+                   cam("A8:13:74:C1:22:9B", "192.168.0.12", "192.168.0.254", "AW-HE130", "CAM4:COUR", 4)]
+        selected = "A8:13:74:BF:84:2C"
+        ip = "192.168.0.201"; mask = "255.255.255.0"; gw = "192.168.0.254"
+        for e in [(LogEntry.Level.info, "Recherche des caméras Panasonic sur toutes les interfaces Ethernet…"),
+                  (.info, "Caméra détectée : AW-UE150 A8:13:74:2E:01:A4 en 192.168.0.10 (via en7)"),
+                  (.info, "Caméra détectée : AW-HE40-4 A8:13:74:BF:84:2C en 10.0.0.50 (via en7)"),
+                  (.success, "✔︎ AW-HE130 A8:13:74:C1:22:9B est maintenant en 192.168.0.12")] {
+            log.append(LogEntry(date: now, level: e.0, text: appLang == "fr" ? e.1 : e.1
+                .replacingOccurrences(of: "Recherche des caméras Panasonic sur toutes les interfaces Ethernet…", with: "Searching for Panasonic cameras on all Ethernet interfaces…")
+                .replacingOccurrences(of: "Caméra détectée", with: "Camera found")
+                .replacingOccurrences(of: "est maintenant en", with: "is now at")
+                .replacingOccurrences(of: " en ", with: " at ")))
+        }
+        ops["A8:13:74:C1:22:9B"] = .success("192.168.0.12")
+    }
+
+    private func tick() {
+        refreshInterfaces()
+        scan()
+        lock.lock()
+        let now = Date()
+        let gone = store.values.filter { now.timeIntervalSince($0.lastSeen) >= 25 }
+        for c in gone { store[c.mac] = nil }
+        lock.unlock()
+        for c in gone { warn(tr("\(c.displayName) (\(c.mac)) ne répond plus.", "\(c.displayName) (\(c.mac)) is no longer responding.")) }
+        publish()
+    }
+
+    func refreshInterfaces() {
+        let list = listInterfaces()
+        lock.lock()
+        for i in list where sockets[i.name] == nil || sockets[i.name]!.iface != i {
+            sockets[i.name]?.stop()
+            if let s = IfaceSocket(iface: i) {
+                s.onPacket = { [weak self] bytes, iface in self?.handle(bytes, iface) }
+                s.start()
+                sockets[i.name] = s
+            } else {
+                sockets[i.name] = nil
+            }
+        }
+        let names = Set(list.map { $0.name })
+        for (n, s) in sockets where !names.contains(n) { s.stop(); sockets[n] = nil }
+        lock.unlock()
+        DispatchQueue.main.async {
+            if self.interfaces != list { self.interfaces = list }
+            if !list.contains(where: { $0.name == self.targetIface }) {
+                self.targetIface = (list.first(where: { !$0.isLinkLocal && !$0.isWiFi }) ?? list.first)?.name ?? ""
+            }
+        }
+    }
+
+    func scan() {
+        if demo { return }
+        lock.lock()
+        let socks = Array(sockets.values)
+        lock.unlock()
+        for s in socks {
+            s.sendBroadcast(Proto.buildGet(pcMac: s.iface.mac, pcIP: ipBytes(s.iface.ipText) ?? [0, 0, 0, 0]))
+        }
+    }
+
+    private func handle(_ bytes: [UInt8], _ iface: NetIface) {
+        guard let p = Proto.parse(bytes) else { return }
+        if p.type == Proto.typeSetAck {
+            lock.lock(); acks.insert(macString(p.dst)); lock.unlock()
+            return
+        }
+        guard p.type == Proto.typeAnnounce || p.type == Proto.typeGetReply,
+              let cam = Proto.camera(from: p, iface: iface.name) else { return }
+        lock.lock()
+        let isNew = store[cam.mac] == nil
+        store[cam.mac] = cam
+        lock.unlock()
+        if isNew { info(tr("Caméra détectée : \(cam.displayName) \(cam.mac) en \(cam.ip) (via \(iface.name))", "Camera found: \(cam.displayName) \(cam.mac) at \(cam.ip) (via \(iface.name))")) }
+        publish()
+    }
+
+    private func publish() {
+        lock.lock()
+        let list = Array(store.values)
+        lock.unlock()
+        DispatchQueue.main.async { self.cameras = list }
+    }
+
+    func camera(_ mac: String) -> Camera? {
+        lock.lock(); defer { lock.unlock() }
+        return store[mac]
+    }
+
+    // MARK: Données affichées
+
+    var sortedCameras: [Camera] { cameras.sorted(using: sortOrder) }
+    var target: NetIface? { interfaces.first(where: { $0.name == targetIface }) }
+    var selectedCamera: Camera? { cameras.first(where: { $0.mac == selected }) }
+
+    func isCompatible(_ c: Camera) -> Bool { target?.contains(c.ip) ?? false }
+    var outsideCount: Int { cameras.filter { !isCompatible($0) }.count }
+
+    /// Problèmes de la configuration saisie dans le formulaire.
+    var formIssues: [AddressIssue] {
+        let others = cameras.filter { $0.mac != selected }.map { (mac: $0.mac, ip: $0.ip) }
+        return checkAddress(ip: ip, mask: mask, gateway: gw, otherCameras: others,
+                            macIP: target?.ip, macMask: target?.mask)
+    }
+    var formUnchanged: Bool {
+        guard let c = selectedCamera else { return true }
+        return c.ip == ip && c.mask == mask && c.gw == gw
+    }
+    var canApply: Bool {
+        selectedCamera != nil && !busy && !formUnchanged && !formIssues.contains(where: { $0.isBlocking })
+    }
+
+    func fillForm() {
+        guard let c = selectedCamera ?? selected.flatMap(camera) else { return }
+        ip = c.ip; mask = c.mask; gw = c.gw
+    }
+
+    // MARK: Journal
+
+    private func append(_ level: LogEntry.Level, _ s: String) {
+        let e = LogEntry(date: Date(), level: level, text: s)
+        DispatchQueue.main.async {
+            self.log.append(e)
+            if self.log.count > 300 { self.log.removeFirst(self.log.count - 300) }
+        }
+    }
+    func info(_ s: String) { append(.info, s) }
+    func success(_ s: String) { append(.success, s) }
+    func warn(_ s: String) { append(.warning, s) }
+    func error(_ s: String) { append(.error, s) }
+
+    func copyLog() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(log.map(\.line).joined(separator: "\n"), forType: .string)
+    }
+
+    private func setActivity(_ s: String?) { DispatchQueue.main.async { self.activity = s } }
+    private func setOp(_ mac: String, _ op: CameraOp?) { DispatchQueue.main.async { self.ops[mac] = op } }
+
+    // MARK: Suggestion d'adresse
+
+    func suggest() {
+        if demo { return }
+        guard let t = target else { return }
+        let used = Set(cameras.compactMap { ipToUInt($0.ip) })
+        setActivity(tr("Recherche d'une adresse libre dans \(t.cidrText)…", "Looking for a free address in \(t.cidrText)…"))
+        DispatchQueue.global().async {
+            defer { self.setActivity(nil) }
+            guard let ip = nextFreeIP(iface: t, used: used) else {
+                self.warn(tr("Aucune adresse libre trouvée dans \(t.cidrText).", "No free address found in \(t.cidrText)."))
+                return
+            }
+            let gw = defaultGateway(in: t)
+            DispatchQueue.main.async {
+                self.ip = uintToIP(ip); self.mask = uintToIP(t.mask); self.gw = gw
+            }
+        }
+    }
+
+    // MARK: Changement d'IP (protocole inchangé, validé sur caméra réelle)
+
+    /// Bloquant : à appeler hors du thread principal.
+    func applySync(mac: String, ip: String, mask: String, gw: String) -> Bool {
+        guard let cam = camera(mac) else { error(tr("Caméra \(mac) introuvable.", "Camera \(mac) not found.")); return false }
+        guard let nip = ipBytes(ip), let nmask = ipBytes(mask), let ngw = ipBytes(gw) else {
+            error(tr("Adresse, masque ou passerelle invalide.", "Invalid address, mask or gateway.")); return false
+        }
+        lock.lock(); let sock = sockets[cam.iface]; acks.remove(mac); lock.unlock()
+        guard let s = sock else { error(tr("Interface \(cam.iface) indisponible.", "Interface \(cam.iface) unavailable.")); return false }
+        let pcMac = s.iface.mac
+        let pcIP = ipBytes(s.iface.ipText) ?? [0, 0, 0, 0]
+        info("\(cam.displayName) \(mac) : \(cam.ip) → \(ip) (via \(cam.iface))")
+
+        setOp(mac, .running(tr("Envoi de la configuration…", "Sending configuration…")))
+        let setPkt = Proto.buildSet(cam: cam, pcMac: pcMac, pcIP: pcIP, newIP: nip, mask: nmask, gw: ngw)
+        for _ in 0..<3 { s.sendBroadcast(setPkt); Thread.sleep(forTimeInterval: 0.1) }
+        lock.lock(); let acked = acks.contains(mac); lock.unlock()
+        if !acked { warn(tr("Pas d'accusé de réception de la caméra. Si elle est allumée depuis plus de 20 min, éteignez-la puis rallumez-la.", "No acknowledgement from the camera. If it has been powered on for more than 20 min, switch it off and on again.")) }
+
+        setOp(mac, .running(tr("Validation…", "Applying…")))
+        let applyPkt = Proto.buildApply(mac: mac, pcMac: pcMac, pcIP: pcIP)
+        for _ in 0..<10 { s.sendBroadcast(applyPkt); Thread.sleep(forTimeInterval: 0.11) }
+        Thread.sleep(forTimeInterval: 1.0)
+
+        setOp(mac, .running(tr("Attente de la confirmation…", "Waiting for confirmation…")))
+        for i in 0..<14 {
+            if i % 4 == 0 { scan() }
+            Thread.sleep(forTimeInterval: 0.5)
+            if let c = camera(mac), c.ip == ip {
+                success(tr("✔︎ \(cam.displayName) \(mac) est maintenant en \(ip)", "✔︎ \(cam.displayName) \(mac) is now at \(ip)"))
+                setOp(mac, .success(ip))
+                return true
+            }
+        }
+        let reason = tr("Une caméra allumée depuis plus de 20 minutes ne peut plus être modifiée : éteignez-la, rallumez-la, puis réessayez dans les 20 minutes.",
+                        "A camera powered on for more than 20 minutes can no longer be changed: switch it off and on again, then retry within 20 minutes.")
+        error(tr("✘ Nouvelle IP non confirmée pour \(mac). ", "✘ New IP not confirmed for \(mac). ") + reason)
+        setOp(mac, .failed(tr("Non confirmé", "Not confirmed")))
+        DispatchQueue.main.async {
+            self.failAlert = tr("La caméra \(cam.displayName) (\(mac)) n'a pas pris l'adresse \(ip).\n\n", "Camera \(cam.displayName) (\(mac)) did not take address \(ip).\n\n") + reason
+        }
+        return false
+    }
+
+    func apply() {
+        if demo { return }
+        guard let c = selectedCamera else { return }
+        let (mac, ip, mask, gw) = (c.mac, self.ip, self.mask, self.gw)
+        busy = true
+        activity = tr("Changement d'adresse de \(c.displayName)…", "Changing address of \(c.displayName)…")
+        DispatchQueue.global().async {
+            _ = self.applySync(mac: mac, ip: ip, mask: mask, gw: gw)
+            DispatchQueue.main.async { self.busy = false; self.activity = nil }
+        }
+    }
+
+    /// Met toutes les caméras hors réseau dans le sous-réseau de l'interface choisie.
+    func autoAssign() {
+        if demo { return }
+        guard let t = target else { return }
+        let todo = cameras.filter { !isCompatible($0) }.sorted { $0.mac < $1.mac }
+        if todo.isEmpty { info(tr("Toutes les caméras sont déjà dans ce réseau.", "All cameras are already in this network.")); return }
+        var used = Set(cameras.compactMap { ipToUInt($0.ip) })
+        busy = true
+        DispatchQueue.global().async {
+            let gw = defaultGateway(in: t)
+            let mask = uintToIP(t.mask)
+            var done = 0
+            for (n, c) in todo.enumerated() {
+                self.setActivity(tr("Caméra \(n + 1) sur \(todo.count) : \(c.displayName)…", "Camera \(n + 1) of \(todo.count): \(c.displayName)…"))
+                guard let ip = nextFreeIP(iface: t, used: used) else {
+                    self.error(tr("Plus d'adresse libre dans \(t.cidrText).", "No free address left in \(t.cidrText).")); break
+                }
+                used.insert(ip)
+                if self.applySync(mac: c.mac, ip: uintToIP(ip), mask: mask, gw: gw) { done += 1 }
+            }
+            self.info(tr("Terminé : \(done) sur \(todo.count) caméra(s) déplacée(s).", "Done: \(done) of \(todo.count) camera(s) moved."))
+            DispatchQueue.main.async { self.busy = false; self.activity = nil; self.fillForm() }
+        }
+    }
+
+    // MARK: Actions diverses
+
+    func openWeb(_ c: Camera) {
+        if let u = URL(string: "http://\(c.ip)") { NSWorkspace.shared.open(u) }
+    }
+
+    func copy(_ s: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(s, forType: .string)
+    }
+}

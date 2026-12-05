@@ -1,0 +1,11 @@
+.build/
+dist/
+.swiftpm/
+*.iconset/
+.DS_Store
+# Fichiers locaux, jamais publiés : capture réseau (adresses du matériel), ancienne version
+private/
+legacy/
+__pycache__/
+# Travaux graphiques Pan-Optes en cours (non publiés)
+brand/

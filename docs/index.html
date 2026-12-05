@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EasyIP Mac — Pan-Optes</title>
+<meta name="description" content="Retrouvez les caméras PTZ Panasonic AW-HE / AW-UE sur le réseau et redonnez-leur une adresse IP, depuis un Mac.">
+<!-- Dépôt GitHub « propriétaire/nom ». Laisser vide : il est déduit de l'adresse github.io. À renseigner si la page est servie sur un autre domaine. -->
+<meta name="repo" content="">
+<link rel="icon" href="assets/favicon.png">
+<style>
+  :root {
+    --blue: #6C97CD; --red: #E03A3F; --orange: #EE8B4B; --yellow: #F8CB55; --green: #8AC459;
+    --gradient: linear-gradient(90deg, var(--blue), var(--red), var(--orange), var(--yellow), var(--green));
+    --bg: #ffffff; --bg-soft: #f5f6f8; --text: #1d1d1f; --muted: #5f6368; --line: #e3e5e8; --card: #ffffff;
+    --accent: #3f6fb0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #15171b; --bg-soft: #1d2026; --text: #f2f2f4; --muted: #a3a8b0; --line: #2c3038; --card: #1d2026; --accent: #8db3e6; }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 17px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+         background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  .stripe { height: 4px; background: var(--gradient); }
+
+  /* Langue : on affiche les éléments de la langue choisie */
+  html[lang="fr"] [data-lang="en"], html[lang="en"] [data-lang="fr"] { display: none !important; }
+
+  header.top { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; }
+  header.top img { height: 46px; display: block; }
+  .lang { display: flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .lang button { border: 0; background: none; color: var(--muted); font: inherit; font-size: 14px; padding: 5px 12px; cursor: pointer; }
+  html[lang="fr"] .lang [data-set="fr"], html[lang="en"] .lang [data-set="en"] { background: var(--text); color: var(--bg); }
+
+  .hero { display: grid; grid-template-columns: 180px 1fr; gap: 36px; align-items: center; padding: 56px 0 36px; }
+  .hero img.icon { width: 180px; height: 180px; filter: drop-shadow(0 12px 24px rgba(0,0,0,.18)); }
+  h1 { font-size: 48px; line-height: 1.1; margin: 0 0 10px; letter-spacing: -0.02em; }
+  .tagline { font-size: 21px; color: var(--muted); margin: 0 0 24px; max-width: 640px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .btn { display: inline-flex; align-items: center; gap: 10px; padding: 13px 22px; border-radius: 12px; text-decoration: none;
+         font-weight: 600; font-size: 17px; }
+  .btn.primary { background: var(--accent); color: #fff; box-shadow: 0 6px 18px rgba(63,111,176,.35); }
+  @media (prefers-color-scheme: dark) { .btn.primary { background: #4c7fc4; } }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.ghost { color: var(--text); border: 1px solid var(--line); }
+  .req { font-size: 14px; color: var(--muted); margin-top: 12px; }
+
+  .shot { margin: 8px 0 64px; }
+  .shot img { width: 100%; height: auto; display: block; }
+
+  section { padding: 56px 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 32px; margin: 0 0 8px; letter-spacing: -0.01em; }
+  .lead { color: var(--muted); margin: 0 0 32px; max-width: 720px; }
+
+  .features { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .feature { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; position: relative; overflow: hidden; }
+  .feature::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 4px; background: var(--c); }
+  .feature h3 { margin: 4px 0 6px; font-size: 18px; }
+  .feature p { margin: 0; color: var(--muted); font-size: 15.5px; }
+
+  .steps { counter-reset: s; display: grid; gap: 14px; padding: 0; margin: 0; list-style: none; max-width: 760px; }
+  .steps li { counter-increment: s; display: grid; grid-template-columns: 40px 1fr; gap: 14px; align-items: start; }
+  .steps li::before { content: counter(s); width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center;
+                      font-weight: 700; color: #fff; background: var(--c, var(--blue)); }
+  .steps li:nth-child(1) { --c: var(--blue); } .steps li:nth-child(2) { --c: var(--red); }
+  .steps li:nth-child(3) { --c: var(--orange); } .steps li:nth-child(4) { --c: var(--green); }
+  .steps strong { display: block; }
+  .steps span { color: var(--muted); }
+
+  .notes { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .note { border-radius: 14px; padding: 18px 20px; border: 1px solid; }
+  .note.yellow { background: color-mix(in srgb, var(--yellow) 14%, transparent); border-color: color-mix(in srgb, var(--yellow) 50%, transparent); }
+  .note.blue { background: color-mix(in srgb, var(--blue) 12%, transparent); border-color: color-mix(in srgb, var(--blue) 45%, transparent); }
+  .note h3 { margin: 0 0 6px; font-size: 17px; }
+  .note p { margin: 0; font-size: 15.5px; }
+  code { font: 14px ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--bg-soft); padding: 2px 6px; border-radius: 5px; }
+
+  footer { border-top: 1px solid var(--line); padding: 36px 0 48px; color: var(--muted); font-size: 14px; }
+  footer .row { display: flex; gap: 24px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+  footer img { height: 40px; }
+  footer p { margin: 14px 0 0; max-width: 760px; }
+
+  /* Logos et captures : version claire ou sombre selon l'apparence */
+  .on-dark { display: none !important; }
+  @media (prefers-color-scheme: dark) { .on-dark { display: block !important; } .on-light { display: none !important; } }
+
+  @media (max-width: 780px) {
+    .hero { grid-template-columns: 1fr; text-align: center; padding-top: 32px; }
+    .hero img.icon { width: 132px; height: 132px; margin: 0 auto; }
+    .actions { justify-content: center; }
+    h1 { font-size: 36px; }
+    .features, .notes { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="stripe"></div>
+<div class="wrap">
+  <header class="top">
+    <a href="#" aria-label="Pan-Optes">
+      <img class="on-light" src="assets/panoptes-light.png" alt="Pan-Optes">
+      <img class="on-dark" src="assets/panoptes-dark.png" alt="Pan-Optes">
+    </a>
+    <div class="lang" role="group" aria-label="Langue / Language">
+      <button data-set="fr">FR</button><button data-set="en">EN</button>
+    </div>
+  </header>
+
+  <div class="hero">
+    <img class="icon" src="assets/app-icon.png" alt="">
+    <div>
+      <h1>EasyIP Mac</h1>
+      <p class="tagline" data-lang="fr">Retrouvez les caméras PTZ Panasonic AW-HE et AW-UE sur le réseau, même hors de votre sous-réseau, et redonnez-leur une adresse IP compatible, depuis un Mac.</p>
+      <p class="tagline" data-lang="en">Find Panasonic AW-HE and AW-UE PTZ cameras on the network, even outside your subnet, and give them a compatible IP address, from a Mac.</p>
+      <div class="actions">
+        <a class="btn primary js-download" href="#">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-5-5m5 5 5-5M4 19h16"/></svg>
+          <span data-lang="fr">Télécharger pour Mac</span><span data-lang="en">Download for Mac</span>
+        </a>
+        <a class="btn ghost js-releases" href="#">
+          <span data-lang="fr">Toutes les versions</span><span data-lang="en">All versions</span>
+        </a>
+      </div>
+      <p class="req" data-lang="fr">Gratuit · macOS 12 ou plus récent · Apple Silicon et Intel · Français et anglais</p>
+      <p class="req" data-lang="en">Free · macOS 12 or later · Apple Silicon and Intel · French and English</p>
+    </div>
+  </div>
+
+  <div class="shot">
+    <img class="on-light" data-lang="fr" src="assets/screenshot-light.png" alt="Fenêtre d'EasyIP Mac : liste des caméras et fiche de la caméra sélectionnée" width="1192" height="884">
+    <img class="on-dark" data-lang="fr" src="assets/screenshot-dark.png" alt="Fenêtre d'EasyIP Mac : liste des caméras et fiche de la caméra sélectionnée" width="1192" height="884">
+    <img data-lang="en" src="assets/screenshot-en.png" alt="EasyIP Mac window: camera list and details of the selected camera" width="1192" height="884">
+  </div>
+
+  <section id="features">
+    <h2 data-lang="fr">Ce que fait l'app</h2><h2 data-lang="en">What it does</h2>
+    <p class="lead" data-lang="fr">Une alternative Mac à l'outil Windows du fabricant, pour la régie et le plateau.</p>
+    <p class="lead" data-lang="en">A Mac alternative to the manufacturer's Windows tool, for the control room and the stage.</p>
+    <div class="features">
+      <div class="feature" style="--c: var(--blue)">
+        <h3 data-lang="fr">Détection hors sous-réseau</h3><h3 data-lang="en">Finds cameras outside your subnet</h3>
+        <p data-lang="fr">Les caméras sont trouvées par broadcast et adressées par leur adresse MAC, quelle que soit leur IP actuelle.</p>
+        <p data-lang="en">Cameras are found by broadcast and addressed by their MAC address, whatever their current IP.</p>
+      </div>
+      <div class="feature" style="--c: var(--red)">
+        <h3 data-lang="fr">Une adresse en un clic</h3><h3 data-lang="en">One-click addressing</h3>
+        <p data-lang="fr">« Proposer une IP libre » choisit une adresse inutilisée dans le réseau du Mac, vérifiée par ping, avec la bonne passerelle.</p>
+        <p data-lang="en">"Suggest a free IP" picks an unused address in the Mac's network, checked by ping, with the right gateway.</p>
+      </div>
+      <div class="feature" style="--c: var(--orange)">
+        <h3 data-lang="fr">Toutes les caméras d'un coup</h3><h3 data-lang="en">All cameras at once</h3>
+        <p data-lang="fr">Met chaque caméra hors réseau dans le réseau du Mac, avec une adresse différente pour chacune.</p>
+        <p data-lang="en">Moves every camera outside the network into the Mac's network, each with its own address.</p>
+      </div>
+      <div class="feature" style="--c: var(--yellow)">
+        <h3 data-lang="fr">Saisie vérifiée</h3><h3 data-lang="en">Checked input</h3>
+        <p data-lang="fr">Adresse déjà prise, masque invalide, passerelle hors sous-réseau : les erreurs sont signalées avant l'envoi.</p>
+        <p data-lang="en">Address already in use, invalid mask, gateway outside the subnet: errors are flagged before sending.</p>
+      </div>
+      <div class="feature" style="--c: var(--green)">
+        <h3 data-lang="fr">Suivi en direct</h3><h3 data-lang="en">Live feedback</h3>
+        <p data-lang="fr">État de chaque caméra, étapes du changement d'adresse et confirmation par la caméra elle-même.</p>
+        <p data-lang="en">Status of each camera, steps of the address change and confirmation from the camera itself.</p>
+      </div>
+      <div class="feature" style="--c: var(--blue)">
+        <h3 data-lang="fr">Pensée pour le Mac</h3><h3 data-lang="en">Made for the Mac</h3>
+        <p data-lang="fr">App native, mode clair et sombre, français et anglais, ouverture de l'interface web de la caméra.</p>
+        <p data-lang="en">Native app, light and dark mode, French and English, opens the camera's web interface.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="install">
+    <h2 data-lang="fr">Installation</h2><h2 data-lang="en">Installation</h2>
+    <p class="lead" data-lang="fr">L'app est distribuée gratuitement par l'association, sans passer par l'App Store. macOS demande donc une confirmation au premier lancement.</p>
+    <p class="lead" data-lang="en">The app is distributed for free by the association, outside the App Store, so macOS asks for confirmation on first launch.</p>
+    <ol class="steps" data-lang="fr">
+      <li><div><strong>Téléchargez et ouvrez le fichier .dmg</strong><span>Glissez « EasyIP Mac » sur le dossier Applications.</span></div></li>
+      <li><div><strong>Lancez l'app une première fois</strong><span>Si macOS indique qu'il ne peut pas vérifier l'app, cliquez sur « Terminé ».</span></div></li>
+      <li><div><strong>Autorisez-la</strong><span>Réglages Système › Confidentialité et sécurité › en bas, « Ouvrir quand même ». Sur macOS 14 et antérieur, un clic droit sur l'app › « Ouvrir » suffit.</span></div></li>
+      <li><div><strong>Acceptez l'accès au réseau local</strong><span>Indispensable pour dialoguer avec les caméras.</span></div></li>
+    </ol>
+    <ol class="steps" data-lang="en">
+      <li><div><strong>Download and open the .dmg file</strong><span>Drag "EasyIP Mac" onto the Applications folder.</span></div></li>
+      <li><div><strong>Launch the app once</strong><span>If macOS says it cannot verify the app, click "Done".</span></div></li>
+      <li><div><strong>Allow it</strong><span>System Settings › Privacy &amp; Security › at the bottom, "Open Anyway". On macOS 14 and earlier, right-click the app › "Open" is enough.</span></div></li>
+      <li><div><strong>Allow local network access</strong><span>Required to talk to the cameras.</span></div></li>
+    </ol>
+  </section>
+
+  <section id="notes">
+    <h2 data-lang="fr">Bon à savoir</h2><h2 data-lang="en">Good to know</h2>
+    <div class="notes">
+      <div class="note yellow">
+        <h3 data-lang="fr">Le délai de 20 minutes</h3><h3 data-lang="en">The 20-minute window</h3>
+        <p data-lang="fr">Une caméra n'accepte un changement d'IP que pendant les 20 minutes qui suivent sa mise sous tension. Passé ce délai, éteignez-la puis rallumez-la.</p>
+        <p data-lang="en">A camera only accepts an IP change during the first 20 minutes after power-on. After that, switch it off and on again.</p>
+      </div>
+      <div class="note blue">
+        <h3 data-lang="fr">En Ethernet, sur le même switch</h3><h3 data-lang="en">Ethernet, same switch</h3>
+        <p data-lang="fr">Le Mac doit être relié par câble au même switch que les caméras. Le Wi-Fi et les VLAN séparés bloquent souvent le broadcast.</p>
+        <p data-lang="en">The Mac must be wired to the same switch as the cameras. Wi-Fi and separate VLANs often block broadcast.</p>
+      </div>
+    </div>
+  </section>
+</div>
+
+<footer>
+  <div class="wrap">
+    <div class="row">
+      <div>
+        <img class="on-light" src="assets/panoptes-light.png" alt="Pan-Optes">
+        <img class="on-dark" src="assets/panoptes-dark.png" alt="Pan-Optes">
+      </div>
+      <div>
+        <a class="js-source" href="#"><span data-lang="fr">Code source</span><span data-lang="en">Source code</span></a>
+        · <span data-lang="fr">Licence MIT</span><span data-lang="en">MIT License</span>
+      </div>
+    </div>
+    <p data-lang="fr">EasyIP Mac est un outil indépendant développé par l'association Pan-Optes. Il n'est ni affilié à Panasonic, ni approuvé par Panasonic. Panasonic, AW-HE et AW-UE sont des marques de Panasonic Holdings Corporation. Logiciel fourni sans garantie.</p>
+    <p data-lang="en">EasyIP Mac is an independent tool developed by the Pan-Optes association. It is not affiliated with or endorsed by Panasonic. Panasonic, AW-HE and AW-UE are trademarks of Panasonic Holdings Corporation. Software provided without warranty.</p>
+  </div>
+</footer>
+
+<script>
+  // Langue : choix mémorisé, sinon langue du navigateur.
+  const setLang = l => { document.documentElement.lang = l; try { localStorage.setItem("lang", l); } catch (e) {} };
+  let saved = null; try { saved = localStorage.getItem("lang"); } catch (e) {}
+  setLang(saved || ((navigator.language || "fr").toLowerCase().startsWith("fr") ? "fr" : "en"));
+  document.querySelectorAll(".lang button").forEach(b => b.addEventListener("click", () => setLang(b.dataset.set)));
+
+  // Dépôt GitHub : balise <meta name="repo">, sinon déduit de propriétaire.github.io/nom-du-depot/.
+  let repo = document.querySelector('meta[name="repo"]').content.trim();
+  if (!repo && location.hostname.endsWith(".github.io")) {
+    const owner = location.hostname.split(".")[0];
+    const first = location.pathname.split("/").filter(Boolean)[0];
+    repo = owner + "/" + (first || location.hostname);
+  }
+  if (repo) {
+    const base = "https://github.com/" + repo;
+    document.querySelectorAll(".js-download").forEach(a => a.href = base + "/releases/latest/download/EasyIPMac.dmg");
+    document.querySelectorAll(".js-releases").forEach(a => a.href = base + "/releases");
+    document.querySelectorAll(".js-source").forEach(a => a.href = base);
+  }
+</script>
+</body>
+</html>

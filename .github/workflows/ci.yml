@@ -1,0 +1,16 @@
+# Tests et compilation à chaque envoi de code.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tests unitaires
+        run: swift test
+      - name: Compilation de l'app universelle
+        run: bash build.sh --no-dmg

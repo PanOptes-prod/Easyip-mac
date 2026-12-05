@@ -1,0 +1,32 @@
+EasyIP Mac — Pan-Optes
+======================
+
+INSTALLATION
+1. Glissez « EasyIP Mac » sur le dossier « Applications ».
+2. Premier lancement : clic droit sur l'app > « Ouvrir », puis « Ouvrir ».
+   (L'app n'est pas signée par Apple : macOS demande une confirmation la première fois.)
+   Si macOS refuse toujours : Réglages Système > Confidentialité et sécurité > « Ouvrir quand même ».
+3. Acceptez l'accès au « réseau local ».
+
+UTILISATION
+- Reliez le Mac en Ethernet au même switch que les caméras (pas de Wi-Fi ni de VLAN séparé).
+- Les caméras apparaissent en quelques secondes, même hors du réseau du Mac (icône orange).
+- Une caméra n'accepte un changement d'IP que pendant les 20 minutes suivant sa mise sous tension.
+
+Fonctionne sur Mac Apple Silicon et Intel, macOS 12 ou plus récent.
+
+-----
+
+INSTALLATION
+1. Drag "EasyIP Mac" onto the "Applications" folder.
+2. First launch: right-click the app > "Open", then "Open".
+   (The app is not signed by Apple: macOS asks for confirmation the first time.)
+   If macOS still refuses: System Settings > Privacy & Security > "Open Anyway".
+3. Allow "local network" access.
+
+USAGE
+- Connect the Mac by Ethernet to the same switch as the cameras (no Wi-Fi or separate VLAN).
+- Cameras show up within seconds, even outside the Mac's network (orange icon).
+- A camera only accepts an IP change during the first 20 minutes after power-on.
+
+Runs on Apple Silicon and Intel Macs, macOS 12 or later.
