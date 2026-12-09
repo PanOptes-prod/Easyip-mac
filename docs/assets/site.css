@@ -156,8 +156,8 @@ nav a[aria-current="page"] { opacity: 1; color: var(--yellow); }
 .type.association { --c: var(--green); } .type.paroisse { --c: #B48CE0; } .type.collectivite { --c: var(--yellow); } .type.entreprise { --c: var(--red); }
 .ref h3 { margin: 4px 0 0; font-size: 20px; }
 .ref p { margin: 0; color: var(--muted); font-size: 15.5px; flex: 1; }
-.ref .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
-.ref .links a { font-size: 14px; text-decoration: none; color: var(--text); border: 1px solid #4a4e56; border-radius: 999px; padding: 5px 12px; }
+.ref .links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ref .links a { font-size: 14px; text-decoration: none; color: var(--text); border: 1px solid #4a4e56; border-radius: 999px; padding: 5px 10px; white-space: nowrap; }
 .ref .links a:hover { border-color: var(--yellow); color: var(--yellow); }
 .ref .links a.video { background: var(--red); border-color: var(--red); color: #fff; }
 
@@ -184,3 +184,4 @@ nav a[aria-current="page"] { opacity: 1; color: var(--yellow); }
 @media (max-width: 900px) {
   .gallery { grid-template-columns: 1fr 1fr; grid-template-rows: none; grid-auto-rows: 200px; }
 }
+@media (max-width: 1150px) and (min-width: 901px) { .refs { grid-template-columns: repeat(2, 1fr); } }
