@@ -1,9 +1,18 @@
 # Tests et compilation à chaque envoi de code.
+# Les changements qui ne touchent que le site (docs/) ou les guides ne lancent pas la compilation.
 name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "README.md"
+      - "DNS-OVH.md"
   pull_request:
+    paths-ignore:
+      - "docs/**"
+      - "README.md"
+      - "DNS-OVH.md"
 
 jobs:
   build:
