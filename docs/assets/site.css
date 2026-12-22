@@ -187,4 +187,17 @@ nav a[aria-current="page"] { opacity: 1; color: var(--yellow); }
 @media (max-width: 1150px) and (min-width: 901px) { .refs { grid-template-columns: repeat(2, 1fr); } }
 /* Vidéo en boucle (accueil, « Comment ça se passe ») */
 .video-frame { margin: 36px auto 0; max-width: 960px; aspect-ratio: 16 / 9; border-radius: 16px; overflow: hidden; border: 1px solid var(--line); background: #000; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
-.video-frame iframe { display: block; width: 100%; height: 100%; border: 0; }
+.video-frame video { display: block; width: 100%; height: 100%; border: 0; }
+
+/* Mentions légales */
+.legal { max-width: 860px; }
+.legal h2 { font-size: 26px; margin: 44px 0 14px; } .legal h2:first-child { margin-top: 0; }
+.legal h3 { font-size: 18px; margin: 26px 0 8px; }
+.legal p, .legal li, .legal dd { color: var(--muted); font-size: 16.5px; }
+.legal strong { color: var(--text); }
+.legal a { color: var(--yellow); overflow-wrap: anywhere; }
+.legal ul { padding-left: 20px; display: grid; gap: 8px; }
+.legal dl { display: grid; grid-template-columns: 220px 1fr; gap: 8px 20px; margin: 0; }
+.legal dt { font-weight: 600; } .legal dd { margin: 0; }
+.legal .maj { margin-top: 36px; font-size: 14.5px; }
+@media (max-width: 600px) { .legal dl { grid-template-columns: 1fr; gap: 2px; } .legal dd { margin-bottom: 10px; } }

@@ -102,7 +102,7 @@
       <li><strong>Après l'événement</strong><span>Livraison des enregistrements, prêts à être partagés ou archivés.</span></li>
     </ol>
     <div class="video-frame">
-      <iframe src="https://www.youtube-nocookie.com/embed/RscMoEjswvQ?autoplay=1&amp;mute=1&amp;loop=1&amp;playlist=RscMoEjswvQ&amp;playsinline=1&amp;rel=0" title="Une prestation chez Pan-Optes (vidéo)" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen loading="lazy"></iframe>
+      <video id="prestation" src="assets/prestation.mp4" poster="assets/prestation.jpg" width="1280" height="720" muted loop playsinline controls preload="none" aria-label="Une prestation chez Pan-Optes (vidéo)"></video>
     </div>
   </div>
 </section>
@@ -158,10 +158,21 @@
   <div class="wrap">
     <div class="row">
       <img src="assets/panoptes-prod-dark.png" alt="Pan-Optes Productions" width="720" height="641">
-      <div>© Pan-Optes Productions · <a href="technique/">Technique</a> · <a href="references/">Ils nous font confiance</a> · <a href="easyip/">EasyIP Mac</a> · <a href="https://github.com/PanOptes-prod/Easyip-mac">Code source</a></div>
+      <div>© Pan-Optes Productions · <a href="technique/">Technique</a> · <a href="references/">Ils nous font confiance</a> · <a href="easyip/">EasyIP Mac</a> · <a href="https://github.com/PanOptes-prod/Easyip-mac">Code source</a> · <a href="mentions-legales/">Mentions légales</a></div>
     </div>
     <p>Pan-Optes Productions est une association indépendante, ni affiliée à Panasonic, ni approuvée par Panasonic. Panasonic, AW-HE et AW-UE sont des marques de Panasonic Holdings Corporation.</p>
   </div>
 </footer>
+<script>
+  // La vidéo se charge et tourne seulement quand elle est à l'écran ; pas de lecture automatique si le visiteur limite les animations.
+  const video = document.getElementById("prestation");
+  if ("IntersectionObserver" in window && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    let autoPause = true; // faux si le visiteur a mis en pause lui-même
+    new IntersectionObserver(([e]) => {
+      if (e.isIntersecting && autoPause) video.play().catch(() => {});
+      else if (!e.isIntersecting) { autoPause = !video.paused || (autoPause && video.currentTime === 0); video.pause(); }
+    }, { threshold: 0.25 }).observe(video);
+  }
+</script>
 </body>
 </html>
